@@ -191,12 +191,7 @@ it('antrean notifikasi baru dihapus setelah dicatat; gagal mencatat = tetap di a
   const items = [{ packageName: 'id.dana', title: 'DANA', text: 'x', postedAt: 1 }];
   const done = vi.fn(async () => {});
   const processNotifications = vi.fn().mockRejectedValueOnce(new Error('basis data'));
-  processNotifications.mockResolvedValue({ recorded: 0, unmatchedSources: ['DANA'] });
-  const store = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => store.set(k, v),
-  });
+  processNotifications.mockResolvedValue({ recorded: 0, waiting: 1 });
   vi.doMock('./autocatat', () => ({ processNotifications }));
   vi.doMock('@capacitor/core', () => ({
     registerPlugin: () => ({
@@ -214,7 +209,6 @@ it('antrean notifikasi baru dihapus setelah dicatat; gagal mencatat = tetap di a
     await Promise.all(both);
     expect(processNotifications).toHaveBeenCalledTimes(2);
     expect(done).toHaveBeenCalledWith({ count: 1 });
-    expect(m.unmatchedSources()).toEqual(['DANA']);
   } finally {
     vi.doUnmock('./autocatat');
     vi.doUnmock('@capacitor/core');

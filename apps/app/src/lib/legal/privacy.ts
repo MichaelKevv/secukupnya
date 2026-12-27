@@ -4,7 +4,7 @@ import { lang } from '@tl/core';
  * Kebijakan privasi. Isinya harus sama dengan yang benar-benar dilakukan aplikasi dan server: ubah
  * di sini bila menambah data yang disimpan, izin, atau layanan luar, lalu perbarui PRIVACY_DATE.
  */
-export const PRIVACY_DATE = Date.UTC(2026, 11, 25);
+export const PRIVACY_DATE = Date.UTC(2026, 11, 27);
 
 export interface PrivacySection {
   title: string;
@@ -62,6 +62,7 @@ const id: PrivacySection[] = [
     text: [
       'Fitur ini mati sampai Anda memberi akses notifikasi di pengaturan Android, dan bisa dimatikan lagi di tempat yang sama.',
       'Aplikasi hanya memproses notifikasi dari BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, dan Shopee. Isinya dibaca di HP dan tidak dikirim ke server. Transaksi yang dihasilkan (nominal, waktu, dan nama pihak lawan) diperlakukan seperti catatan biasa, jadi ikut disinkronkan bila Anda masuk akun.',
+      'Notifikasi yang belum jelas disimpan di Kotak masuk di HP ini sampai Anda mencatat atau membuangnya, paling lama 30 hari. Isinya tidak ikut sinkronisasi maupun cadangan.',
     ],
   },
   {
@@ -139,6 +140,7 @@ const en: PrivacySection[] = [
     text: [
       'This feature is off until you grant notification access in Android settings, and you can turn it off again in the same place.',
       'The app only processes notifications from BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, and Shopee. They are read on your phone and not sent to the server. The resulting transactions (amount, time, and the other party’s name) are treated like any other record, so they sync if you are signed in.',
+      'Unclear notifications are kept in the Inbox on this phone until you record or discard them, for at most 30 days. They are not synced or backed up.',
     ],
   },
   {

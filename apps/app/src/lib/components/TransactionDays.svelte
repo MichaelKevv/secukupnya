@@ -46,6 +46,14 @@
     const c = catOf(t.categoryId);
     return c ? nameOf(c) : _('Tanpa kategori');
   };
+  /** Auto-catat sampai v0.5 menulis "BCA: …" juga di dompet BCA; jangan tampil dobel. */
+  const noteOf = (t: Row) => {
+    const [source, ...rest] = t.note.split(': ');
+    const wallet = walletName.get(t.walletId)?.toLowerCase() ?? '';
+    return rest.length && t.note.endsWith('(otomatis)') && wallet.includes(source!.toLowerCase())
+      ? rest.join(': ')
+      : t.note;
+  };
   const sign = (t: Row) => {
     const n = loanOf(t)?.delta ?? (t.kind === 'income' ? 1 : t.kind === 'expense' ? -1 : 0);
     return n > 0 ? '+' : n < 0 ? '−' : '';
@@ -78,10 +86,10 @@
       {t.kind === 'transfer' && !loanOf(t) ? _('Transfer · ') : ''}{title(t)}
     </span>
     <span class="block truncate text-xs text-muted @lg:hidden">
-      {walletName.get(t.walletId) ?? ''}{t.note ? ` · ${t.note}` : ''}
+      {walletName.get(t.walletId) ?? ''}{t.note ? ` · ${noteOf(t)}` : ''}
     </span>
     {#if t.note}
-      <span class="hidden truncate text-xs text-muted @lg:block">{t.note}</span>
+      <span class="hidden truncate text-xs text-muted @lg:block">{noteOf(t)}</span>
     {/if}
   </span>
   <span class="hidden truncate text-sm text-muted @lg:block">

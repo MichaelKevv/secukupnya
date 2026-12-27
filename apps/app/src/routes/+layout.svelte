@@ -55,6 +55,7 @@
     '/profile': { title: _('Profil'), parent: '/' },
     '/categories': { title: _('Kategori'), parent: '/profile' },
     '/import': { title: _('Impor transaksi'), parent: '/profile' },
+    '/inbox': { title: _('Kotak masuk'), parent: '/' },
     '/privacy': { title: _('Kebijakan privasi'), parent: '/profile' },
     '/paid': { title: _('Pembayaran'), parent: '/profile' },
   };

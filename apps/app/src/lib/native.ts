@@ -195,11 +195,6 @@ export function runAutoCapture(): Promise<import('./autocatat').AutoRecordResult
   capturing ??= capture().finally(() => (capturing = null));
   return capturing;
 }
-const UNMATCHED_KEY = 'capture_unmatched';
-/** Sumber notifikasi terakhir yang tidak punya dompet bernama sama. */
-export const unmatchedSources = (): string[] =>
-  JSON.parse(localStorage.getItem(UNMATCHED_KEY) ?? '[]') as string[];
-
 let capturing: ReturnType<typeof capture> | null = null;
 
 async function capture(): Promise<import('./autocatat').AutoRecordResult | null> {
@@ -214,10 +209,6 @@ async function capture(): Promise<import('./autocatat').AutoRecordResult | null>
   const { processNotifications } = await import('./autocatat');
   const result = await processNotifications(items);
   await plugin.done({ count: items.length });
-  // Diingat untuk Profil: pencatatan biasanya berjalan sendiri tanpa ada yang melihat hasilnya.
-  if (result.unmatchedSources.length) {
-    localStorage.setItem(UNMATCHED_KEY, JSON.stringify(result.unmatchedSources));
-  } else if (result.recorded) localStorage.removeItem(UNMATCHED_KEY);
   return result;
 }
 

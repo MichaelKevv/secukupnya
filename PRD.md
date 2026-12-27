@@ -3,7 +3,7 @@
 Dokumen ini menjawab **apa yang dibuat, untuk siapa, dan kapan dianggap selesai**. Cara membuatnya ada di
 [CLAUDE.md](CLAUDE.md); ringkasan aturan untuk agen AI ada di [AGENTS.md](AGENTS.md).
 
-Status per 27 Des 2026: v0.5.4 sudah dirilis (web dan APK), v0.6 sedang dirancang.
+Status per 27 Des 2026: v0.5.4 sudah dirilis (web dan APK), v0.6 sedang dikerjakan (F1 dan F2 selesai di kode).
 
 ## 1. Masalah
 
@@ -40,7 +40,7 @@ Dibaca dari halaman toko aplikasi pada 27 Des 2026. Kolom pesaing hanya mencatat
 | --------------------------------- | ----------------------- | ----------------- | ------------ |
 | Jatah harian yang berubah langsung | Ada                     | Tidak disebut     | Tidak disebut |
 | Catat lewat teks bebas            | Ada, di perangkat       | Ada, AI di server | Ada, AI      |
-| Catat dari notifikasi             | Ada, belum terbukti     | Ada               | Ada          |
+| Catat dari notifikasi             | Ada, terbukti di myBCA     | Ada               | Ada          |
 | Konfirmasi notifikasi             | **Belum**               | Ada               | Tidak disebut |
 | Tangkapan layar jadi catatan      | **Belum**               | Ada               | Ada          |
 | Tren 12 bulan                     | **Belum**               | Ada               | Tidak disebut |

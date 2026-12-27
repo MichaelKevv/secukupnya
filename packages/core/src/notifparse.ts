@@ -36,6 +36,9 @@ export interface ParsedNotification {
   fingerprint: string;
 }
 
+/** Transaksi yang arahnya tidak jelas: ditanyakan di Kotak masuk, tidak ditebak. */
+export type UnclearNotification = Omit<ParsedNotification, 'kind'> & { kind: null };
+
 /** Paket yang dikenali -> nama sumber. Hanya notifikasi dari paket ini yang diproses. */
 export const KNOWN_SOURCES: Record<string, string> = {
   'com.bca': 'BCA',
@@ -69,6 +72,13 @@ const EXPENSE = [
   /\b(kamu|anda)\b.*\bmengirim(kan)?\b/,
   /\b(pembayaran|pembelian|tarik tunai|debit|kirim uang|telah dikirim|bayar|membayar|terkirim|dipotong)\b/,
 ];
+/**
+ * Tanpa arah yang jelas, hanya yang benar-benar menyebut perpindahan uang yang layak ditanyakan. Info
+ * saldo, tagihan, dan iklan juga memuat nominal.
+ */
+const MOVED = /\b(transfer|transaksi|pembayaran|pemindahan dana|qris)\b/;
+const NOT_MOVED =
+  /\b(tagihan|jatuh tempo|dapatkan|menangkan|hadiah|bonus|gratis|hemat|mulai dari|minimal|maksimal|limit|biaya|ayo|yuk|segera|menunggu|belum|akan)\b/;
 const IGNORE = ['otp', 'kode verifikasi', 'kode rahasia', 'promo', 'voucher', 'diskon', 'cashback'];
 
 /** Kalimat ringkasan myBCA; arahnya tertulis jelas, jadi nama kategorinya tidak ikut ditebak. */
@@ -106,7 +116,15 @@ function topUpParty(text: string, fromBank: boolean): string {
   return m ? m[1]!.trim() : '';
 }
 
+/** Hanya notifikasi yang lengkap; yang arahnya tidak jelas = null. */
 export function parseNotification(n: NotificationInput): ParsedNotification | null {
+  const parsed = readNotification(n);
+  return parsed?.kind ? parsed : null;
+}
+
+export function readNotification(
+  n: NotificationInput,
+): ParsedNotification | UnclearNotification | null {
   const source = KNOWN_SOURCES[n.packageName];
   if (!source) return null;
   const text = `${n.title}. ${n.text}`.replace(/\s+/g, ' ').trim();
@@ -127,15 +145,17 @@ export function parseNotification(n: NotificationInput): ParsedNotification | nu
   const bank = BANKS.has(source);
   const fee = FEE.test(low);
   const topUp = !fee && TOP_UP.test(low);
-  let kind: ParsedNotification['kind'];
+  let kind: ParsedNotification['kind'] | null;
   if (topUp) kind = bank ? 'expense' : 'income';
   else {
     const inc = !fee && any(low, INCOME);
     const exp = any(low, EXPENSE);
     // "Pembayaran diterima" memuat dua petunjuk; penerimaannya yang menentukan.
     const received = /\bpembayaran (telah )?(diterima|masuk)\b/.test(low);
-    if (inc === exp && !received) return null; // tidak ada petunjuk, atau saling bertentangan
-    kind = inc ? 'income' : 'expense';
+    // Tidak ada petunjuk, atau saling bertentangan.
+    const unclear = inc === exp && !received;
+    if (unclear && (!MOVED.test(low) || NOT_MOVED.test(low))) return null;
+    kind = unclear ? null : inc ? 'income' : 'expense';
   }
   const counterparty = topUp ? topUpParty(text, bank) : fee ? '' : counterpartyOf(n.text);
   return {
@@ -145,6 +165,6 @@ export function parseNotification(n: NotificationInput): ParsedNotification | nu
     counterparty,
     topUp,
     summary: false,
-    fingerprint: `${source}|${kind}|${amount}|${counterparty.toLowerCase()}`,
-  };
+    fingerprint: `${source}|${kind ?? '?'}|${amount}|${counterparty.toLowerCase()}`,
+  } as ParsedNotification | UnclearNotification;
 }

@@ -7,15 +7,17 @@
     openBackgroundSettings,
     openNotificationAccessSettings,
     runAutoCapture,
-    unmatchedSources,
     type CaptureState,
   } from '#lib/native';
+  import { db } from '#lib/db';
+  import { live } from '#lib/live.svelte';
+  import CaptureRules from './CaptureRules.svelte';
   import ParserTest from './ParserTest.svelte';
 
   let capture = $state<CaptureState>();
   const enabled = $derived(!!capture && capture.state !== 'off');
   let status = $state('');
-  let unmatched = $state(unmatchedSources());
+  const waiting = live(() => db.inbox.count(), 0);
 
   const refresh = async () => (capture = await autoCaptureState());
   onMount(() => {
@@ -28,9 +30,12 @@
 
   async function checkNow() {
     const r = await runAutoCapture();
-    unmatched = unmatchedSources();
     void refresh();
-    status = r ? _('{0} transaksi dicatat', r.recorded) + '.' : _('Tidak ada notifikasi baru.');
+    status = r?.recorded
+      ? _('{0} transaksi dicatat', r.recorded) + '.'
+      : r?.waiting
+        ? ''
+        : _('Tidak ada notifikasi baru.');
   }
 </script>
 
@@ -39,7 +44,7 @@
     <h2 id="auto-title" class="section-title">{_('Auto-catat dari notifikasi')}</h2>
     <p class="text-sm text-muted">
       {_(
-        'Membaca notifikasi BCA, Mandiri, BRI, GoPay, OVO, DANA, dan ShopeePay untuk mencatat transaksi. Seluruhnya diproses di HP ini; teks notifikasi tidak dikirim ke mana pun. Notifikasi aplikasi lain tidak dibaca. Dompet harus bernama sama dengan sumbernya (mis. "BCA").',
+        'Membaca notifikasi BCA, Mandiri, BRI, GoPay, OVO, DANA, dan ShopeePay untuk mencatat transaksi. Seluruhnya diproses di HP ini; teks notifikasi tidak dikirim ke mana pun. Notifikasi aplikasi lain tidak dibaca. Yang kurang jelas menunggu di Kotak masuk.',
       )}
     </p>
     {#if capture?.state === 'stalled'}
@@ -83,11 +88,12 @@
       {/if}
     </div>
     {#if status}<p class="notice notice-ok" role="status">{status}</p>{/if}
-    {#if unmatched.length}
-      <p class="text-sm font-semibold">
-        {_('Buat dompet bernama {0} agar notifikasinya bisa dicatat.', unmatched.join(', '))}
-      </p>
+    {#if waiting.current}
+      <a href="/inbox" class="btn btn-secondary">
+        {_('Buka Kotak masuk ({0} menunggu)', waiting.current)}
+      </a>
     {/if}
+    {#if enabled}<CaptureRules />{/if}
     <ParserTest />
   </section>
 {/if}

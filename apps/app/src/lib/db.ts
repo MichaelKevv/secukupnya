@@ -33,6 +33,25 @@ export interface Photo {
 }
 
 /**
+ * Notifikasi yang menunggu jawaban pengguna (Kotak masuk). Hanya di perangkat ini: tidak ikut sync
+ * maupun cadangan, dan tidak memengaruhi saldo sampai dicatat (lihat inbox.ts).
+ */
+export interface InboxItem {
+  id: string;
+  source: string;
+  text: string;
+  amount: number;
+  counterparty: string;
+  topUp: boolean;
+  /** null = belum diketahui, ditanyakan. */
+  kind: Transaction['kind'] | null;
+  walletId: string | null;
+  /** Tujuan transfer; hanya untuk `kind: 'transfer'`. */
+  toWalletId: string | null;
+  postedAt: number;
+}
+
+/**
  * Penyimpanan lokal (IndexedDB). Sumber kebenaran utama di perangkat; server hanya replika sync.
  * Nama tabel jamak karena `db.transaction` bentrok dengan method Dexie.
  * Akses data lewat repo.ts, bukan langsung dari komponen, agar mudah diganti ke SQLite native.
@@ -51,6 +70,7 @@ export class AppDB extends Dexie {
   meta!: EntityTable<Meta, 'key'>;
   outbox!: EntityTable<OutboxEntry, 'key'>;
   photos!: EntityTable<Photo, 'txId'>;
+  inbox!: EntityTable<InboxItem, 'id'>;
 
   constructor() {
     super('keuangan');
@@ -71,6 +91,7 @@ export class AppDB extends Dexie {
     });
     this.version(4).stores({ settings: 'id', outbox: 'key' });
     this.version(5).stores({ photos: 'txId' });
+    this.version(6).stores({ inbox: 'id, postedAt' });
     this.trackChanges();
   }
 

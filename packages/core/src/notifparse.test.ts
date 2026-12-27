@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractAmount, parseNotification } from './notifparse';
+import { extractAmount, parseNotification, readNotification } from './notifparse';
 
 const n = (packageName: string, title: string, text: string) => ({ packageName, title, text });
 
@@ -167,5 +167,29 @@ describe('Catatan Finansial myBCA (turunan dari satu contoh asli)', () => {
   });
   it('rekap tanpa kategori bukan transaksi', () => {
     expect(read('Total pengeluaran bulan ini IDR 2,000,000.00')).toBeNull();
+  });
+});
+
+describe('arah tidak jelas: ditanyakan, bukan ditebak', () => {
+  it('perpindahan uang tanpa arah atau dengan petunjuk bertentangan -> kind null', () => {
+    for (const text of [
+      'Transaksi QRIS Rp25.000 di Kopi Senja sukses',
+      'Transfer masuk dan pembayaran Rp10.000',
+    ]) {
+      expect(readNotification(n('com.bca', 'BCA', text))).toMatchObject({ kind: null });
+      expect(parseNotification(n('com.bca', 'BCA', text))).toBeNull();
+    }
+  });
+  it('info saldo, tagihan, iklan, dan OTP tidak ditanyakan', () => {
+    for (const text of [
+      'Saldo Anda Rp1.000.000',
+      'Tagihan kartu Rp500.000 jatuh tempo besok, segera lakukan transaksi',
+      'Dapatkan bonus Rp50.000 untuk transaksi pertama',
+      'Kode OTP 123456 untuk transaksi Rp50.000',
+      'Transaksi QRIS Rp25.000 gagal',
+      'Transaksi berhasil',
+    ]) {
+      expect(readNotification(n('com.bca', 'Info', text)), text).toBeNull();
+    }
   });
 });

@@ -43,7 +43,12 @@ describe('hapus data lokal', () => {
   it('mengosongkan semua tabel entitas dan meta (termasuk posisi sync)', async () => {
     await addTransaction({ kind: 'expense', amount: 10_000, walletId: seedId(0, 0) });
     await db.meta.put({ key: 'syncUser', value: 'u1' });
+    await db.inbox.put({
+      id: 'x', source: 'BCA', text: 'x', amount: 1, counterparty: '', topUp: false,
+      kind: null, walletId: null, toWalletId: null, postedAt: 1,
+    }); // prettier-ignore
     await wipeLocalData();
+    expect(await db.inbox.count()).toBe(0);
     expect(await db.transactions.count()).toBe(0);
     expect(await db.wallets.count()).toBe(0);
     expect(await db.categories.count()).toBe(0);

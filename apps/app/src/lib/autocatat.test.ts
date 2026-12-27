@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { KNOWN_SOURCES } from '@tl/core';
-import { processNotifications, type RawNotification } from './autocatat';
+import { processNotifications as process, type RawNotification } from './autocatat';
 import { addWallet } from './manage';
 import { db } from './db';
+import { acceptInbox, discardInbox, setAlwaysAsk, setSourceWallet } from './inbox';
 import { ensureSeed } from './repo';
 
 beforeEach(async () => {
@@ -13,11 +14,14 @@ beforeEach(async () => {
     db.categories.clear(),
     db.transactions.clear(),
     db.meta.clear(),
+    db.inbox.clear(),
   ]);
   await ensureSeed();
 });
 
 const T0 = Date.parse('2026-12-20T05:00:00Z');
+/** Jam tetap: isi Kotak masuk yang lebih tua dari 30 hari dibuang. */
+const processNotifications = (items: RawNotification[]) => process(items, T0);
 const n = (over: Partial<RawNotification> = {}): RawNotification => ({
   packageName: 'com.bca',
   title: 'BCA mobile',
@@ -30,20 +34,21 @@ describe('processNotifications', () => {
   it('mencatat ke dompet yang namanya memuat nama sumber, dengan kategori dari kata kunci', async () => {
     const w = await addWallet({ name: 'BCA Tabungan', kind: 'bank', openingBalance: 0 });
     const r = await processNotifications([n()]);
-    expect(r).toMatchObject({ recorded: 1, ignored: 0, duplicates: 0, unmatchedSources: [] });
+    expect(r).toMatchObject({ recorded: 1, ignored: 0, duplicates: 0, waiting: 0 });
     const [t] = await db.transactions.toArray();
     expect(t).toMatchObject({ kind: 'expense', amount: 25_000, walletId: w.id, occurredAt: T0 });
-    expect(t!.note).toBe('BCA: Kopi Kenangan (otomatis)');
+    expect(t!.note).toBe('Kopi Kenangan (otomatis)');
     const cat = await db.categories.get(t!.categoryId!);
     expect(cat?.name).toBe('Makan & Minum');
   });
 
-  it('tanpa dompet yang cocok: tidak mencatat, melaporkan sumbernya', async () => {
+  it('tanpa dompet yang cocok: menunggu di Kotak masuk, tidak dicatat', async () => {
     const r = await processNotifications([
       n({ packageName: 'id.dana', text: 'Pembayaran berhasil Rp10.000 ke Toko A' }),
     ]);
     expect(r.recorded).toBe(0);
-    expect(r.unmatchedSources).toEqual(['DANA']);
+    expect(r.waiting).toBe(1);
+    expect((await db.inbox.toArray())[0]).toMatchObject({ source: 'DANA', walletId: null });
     expect(await db.transactions.count()).toBe(0);
   });
 
@@ -130,8 +135,27 @@ describe('Catatan Finansial myBCA', () => {
       kind: 'expense',
       amount: 25_000,
       walletId: w.id,
-      note: 'BCA: Transfer Rekening (otomatis)',
+      note: 'Transfer Rekening (otomatis)',
     });
+  });
+
+  it('kategori dari BCA dicocokkan ke kategori kita', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const names = new Map((await db.categories.toArray()).map((c) => [c.id, c.name]));
+    const cases = [
+      ['Makanan', 'Makan & Minum'],
+      ['Belanja Bulanan', 'Belanja'],
+      ['Transportasi', 'Transport'],
+      ['Kesehatan', 'Kesehatan'],
+    ];
+    for (const [i, [bca, ours]] of cases.entries()) {
+      const at = T0 + i * 3_600_000;
+      await processNotifications([
+        ringkas({ text: `Pengeluaran sebesar IDR 15,000.00 di kategori ${bca}.`, postedAt: at }),
+      ]);
+      const [t] = await db.transactions.where('occurredAt').equals(at).toArray();
+      expect(names.get(t!.categoryId!), bca).toBe(ours);
+    }
   });
 
   it('BCA mobile memberi tahu transaksi yang sama: sekali saja, urutan mana pun', async () => {
@@ -184,5 +208,118 @@ describe('paritas daftar paket Kotlin/Java <-> TypeScript', () => {
     const block = /ALLOWED = new HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\);/.exec(java)![1]!;
     const pkgs = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]!).sort();
     expect(pkgs).toEqual(Object.keys(KNOWN_SOURCES).sort());
+  });
+});
+
+describe('Kotak masuk', () => {
+  const dana = (over: Partial<RawNotification> = {}) =>
+    n({ packageName: 'id.dana', title: 'DANA', text: 'Pembayaran berhasil Rp10.000 ke Kopi Senja', ...over }); // prettier-ignore
+  const only = async () => (await db.inbox.toArray())[0]!;
+
+  it('dicatat sekali walau diketuk dua kali, dan pilihannya diingat', async () => {
+    const w = await addWallet({ name: 'Dompet HP', kind: 'ewallet', openingBalance: 0 });
+    await processNotifications([dana(), dana({ text: 'Pembayaran berhasil Rp7.000 ke Toko B' })]);
+    expect(await db.inbox.count()).toBe(2);
+    const { id } = (await db.inbox.toArray()).find((r) => r.amount === 10_000)!;
+    const got = await Promise.all([
+      acceptInbox(id, { walletId: w.id }),
+      acceptInbox(id, { walletId: w.id }),
+    ]);
+    expect(got.filter(Boolean)).toHaveLength(1);
+    expect((await db.transactions.toArray())[0]).toMatchObject({
+      kind: 'expense',
+      amount: 10_000,
+      walletId: w.id,
+      occurredAt: T0,
+      note: 'DANA: Kopi Senja (otomatis)',
+    });
+    // Yang masih menunggu dari sumber sama sudah tahu dompetnya; yang berikutnya langsung dicatat.
+    expect((await only()).walletId).toBe(w.id);
+    const next = await processNotifications([dana({ postedAt: T0 + 600_000 })]);
+    expect(next.recorded).toBe(1);
+    await setSourceWallet('DANA', null);
+    const again = await processNotifications([dana({ postedAt: T0 + 1_200_000 })]);
+    expect(again).toMatchObject({ recorded: 0, waiting: 1 });
+  });
+
+  it('arah tidak jelas: ditanyakan; tanpa jawaban ditolak dan tetap menunggu', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await processNotifications([n({ text: 'Transaksi QRIS Rp25.000 di Kopi Senja sukses' })]);
+    const row = await only();
+    expect(row.kind).toBeNull();
+    await expect(acceptInbox(row.id, {})).rejects.toThrow('arahnya');
+    expect(await db.inbox.count()).toBe(1);
+    expect(await acceptInbox(row.id, { kind: 'income' })).toMatchObject({ kind: 'income' });
+    expect(await db.inbox.count()).toBe(0);
+  });
+
+  it('dompet baru dibuat bersama transaksinya', async () => {
+    await processNotifications([dana()]);
+    const tx = await acceptInbox((await only()).id, { walletId: 'new' });
+    expect(await db.wallets.get(tx!.walletId)).toMatchObject({ name: 'DANA', kind: 'ewallet' });
+  });
+
+  it('batas dompet gratis: pesan jelas, tidak ada yang tersimpan setengah', async () => {
+    await addWallet({ name: 'Satu', kind: 'cash', openingBalance: 0 });
+    await addWallet({ name: 'Dua', kind: 'cash', openingBalance: 0 });
+    await processNotifications([dana()]);
+    await expect(acceptInbox((await only()).id, { walletId: 'new' })).rejects.toThrow('gratis');
+    expect(await db.inbox.count()).toBe(1);
+    expect(await db.transactions.count()).toBe(0);
+  });
+
+  it('selalu tanya dulu: yang jelas pun menunggu, kembarannya tidak menggandakan', async () => {
+    await addWallet({ name: 'DANA', kind: 'ewallet', openingBalance: 0 });
+    await setAlwaysAsk(true);
+    const r = await processNotifications([dana(), dana({ postedAt: T0 + 5_000 })]);
+    expect(r).toMatchObject({ recorded: 0, waiting: 1, duplicates: 1 });
+    await discardInbox((await only()).id);
+    // Dibuang = tetap dianggap sudah dilihat.
+    expect((await processNotifications([dana({ postedAt: T0 + 9_000 })])).waiting).toBe(0);
+    expect(await db.transactions.count()).toBe(0);
+  });
+
+  it('isi saldo yang dompetnya baru dipilih = transfer', async () => {
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const w = await addWallet({ name: 'Dompet HP', kind: 'ewallet', openingBalance: 0 });
+    await processNotifications([dana({ text: 'Berhasil top up saldo Rp25.000 dari BCA.' })]);
+    const tx = await acceptInbox((await only()).id, { walletId: w.id });
+    expect(tx).toMatchObject({ kind: 'transfer', walletId: bca.id, toWalletId: w.id });
+  });
+
+  it('ringkasan myBCA menjawab arah yang belum jelas: satu transaksi, tidak ditanyakan lagi', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await processNotifications([
+      n({ text: 'Transaksi QRIS Rp25.000 di Kopi Senja sukses' }),
+      n({
+        packageName: 'com.bca.mybca.omni.android',
+        title: 'Catatan Finansial',
+        text: 'Pengeluaran sebesar IDR 25,000.00 di kategori Makanan.',
+        postedAt: T0 + 5_000,
+      }),
+    ]);
+    expect(await db.inbox.count()).toBe(0);
+    expect(await db.transactions.count()).toBe(1);
+  });
+
+  it('dompetnya dihapus sejak notifikasi masuk: harus dipilih ulang', async () => {
+    const w = await addWallet({ name: 'DANA', kind: 'ewallet', openingBalance: 0 });
+    await setAlwaysAsk(true);
+    await processNotifications([dana()]);
+    await db.wallets.update(w.id, { deletedAt: 1 });
+    await expect(acceptInbox((await only()).id, {})).rejects.toThrow('dompet');
+  });
+
+  it('tidak ikut sync, dan dibuang setelah 30 hari', async () => {
+    await db.outbox.clear();
+    await processNotifications([dana()]);
+    expect(await db.outbox.count()).toBe(0);
+    await process([], T0 + 31 * 86_400_000);
+    expect(await db.inbox.count()).toBe(0);
+  });
+
+  it('dompet mata uang asing tidak pernah dipakai untuk nominal Rupiah', async () => {
+    await addWallet({ name: 'BCA Dollar', kind: 'bank', openingBalance: 0, currency: 'USD' });
+    expect(await processNotifications([n()])).toMatchObject({ recorded: 0, waiting: 1 });
   });
 });

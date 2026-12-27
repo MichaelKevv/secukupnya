@@ -44,6 +44,7 @@
     null,
   );
   // Termasuk yang sudah dihapus: pembayarannya tetap perlu dikenali (lihat dailyAllowance).
+  const waiting = live(() => db.inbox.count(), 0);
   const recurrings = live<Recurring[] | null>(() => db.recurrings.toArray(), null);
 
   let now = $state(Date.now());
@@ -163,6 +164,21 @@
       <div class="min-h-12 lg:hidden">
         {#if QuickEntry && !wide}<QuickEntry compact effect />{/if}
       </div>
+
+      {#if waiting.current}
+        <a
+          href="/inbox"
+          class="card flex min-h-14 items-center gap-3 px-4 transition-colors hover:bg-surface-2"
+        >
+          <span
+            class="num grid h-7 min-w-7 place-items-center rounded-lg bg-accent-soft px-1.5 text-sm font-extrabold text-accent"
+          >
+            {waiting.current}
+          </span>
+          <span class="flex-1 text-sm font-semibold">{_('Notifikasi menunggu diperiksa')}</span>
+          <span class="text-muted"><Icon svg={icons.right} size={18} /></span>
+        </a>
+      {/if}
 
       <section class="card hidden flex-col gap-4 p-5 lg:flex" aria-label={_('Catat transaksi')}>
         <h2 class="text-base font-bold">{_('Catat transaksi')}</h2>

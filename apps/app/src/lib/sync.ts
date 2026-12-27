@@ -76,6 +76,7 @@ export async function wipeLocalData(): Promise<void> {
     for (const table of SYNC_TABLES) await table.clear();
   });
   await db.photos.clear();
+  await db.inbox.clear();
 }
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
