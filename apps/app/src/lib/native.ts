@@ -137,8 +137,10 @@ export async function listenForLogin(
 }
 
 interface NotificationCapturePlugin {
-  isEnabled(): Promise<{ enabled: boolean }>;
+  isEnabled(): Promise<{ enabled: boolean; connected: boolean; xiaomi: boolean }>;
+  reconnect(): Promise<void>;
   openSettings(): Promise<void>;
+  openBackgroundSettings(): Promise<void>;
   pending(): Promise<{ items: import('./autocatat').RawNotification[] }>;
   done(opts: { count: number }): Promise<void>;
 }
@@ -152,10 +154,35 @@ async function capturePlugin() {
   return { plugin: registerPlugin<NotificationCapturePlugin>('NotificationCapture') };
 }
 
-/** Auto-catat notifikasi hanya ada di APK Android; di web selalu false. */
-export async function autoCaptureEnabled(): Promise<boolean> {
-  if (!isNative()) return false;
-  return (await (await capturePlugin()).plugin.isEnabled()).enabled;
+/** `stalled` = izin sudah diberikan, tetapi HP tidak menjalankan pembaca notifikasinya. */
+export type CaptureState = { state: 'off' | 'on' | 'stalled'; xiaomi: boolean };
+
+/**
+ * Auto-catat notifikasi hanya ada di APK Android; di web selalu `off`. Bila izinnya ada tetapi
+ * pembacanya mati, sistem diminta menyambungkannya lagi sebelum disebut `stalled` (±4 detik).
+ */
+export function autoCaptureState(): Promise<CaptureState> {
+  checking ??= checkCapture().finally(() => (checking = null));
+  return checking;
+}
+let checking: Promise<CaptureState> | null = null;
+
+async function checkCapture(): Promise<CaptureState> {
+  if (!isNative()) return { state: 'off', xiaomi: false };
+  const { plugin } = await capturePlugin();
+  for (let i = 0; ; i++) {
+    const { enabled, connected, xiaomi } = await plugin.isEnabled();
+    if (!enabled || connected) return { state: enabled ? 'on' : 'off', xiaomi };
+    if (i === 8) return { state: 'stalled', xiaomi };
+    // Sesaat setelah aplikasi dibuka atau izin diberikan, sistem biasanya masih menyambungkan.
+    if (i === 2) await plugin.reconnect();
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+/** Layar agar aplikasi boleh berjalan di latar: "Mulai otomatis" di Xiaomi, info aplikasi di lainnya. */
+export async function openBackgroundSettings(): Promise<void> {
+  if (isNative()) await (await capturePlugin()).plugin.openBackgroundSettings();
 }
 
 export async function openNotificationAccessSettings(): Promise<void> {
@@ -178,7 +205,10 @@ let capturing: ReturnType<typeof capture> | null = null;
 async function capture(): Promise<import('./autocatat').AutoRecordResult | null> {
   if (!isNative()) return null;
   const { plugin } = await capturePlugin();
-  if (!(await plugin.isEnabled()).enabled) return null;
+  const { enabled, connected } = await plugin.isEnabled();
+  if (!enabled) return null;
+  // Sambungkan lagi diam-diam bila terputus; hasilnya tampil di Profil.
+  if (!connected) void autoCaptureState().catch(() => {});
   const { items } = await plugin.pending();
   if (items.length === 0) return null;
   const { processNotifications } = await import('./autocatat');

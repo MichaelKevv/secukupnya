@@ -29,6 +29,29 @@ public class NotifListenerService extends NotificationListenerService {
     static final int MAX_ITEMS = 200;
     private static final Object LOCK = new Object();
 
+    /**
+     * Sistem benar-benar tersambung ke layanan ini. Izin saja tidak cukup: sebagian HP (Xiaomi dengan
+     * "Mulai otomatis" mati) mencatat izinnya tetapi menolak menjalankan layanannya. Layanan berjalan
+     * di proses yang sama dengan aplikasi, jadi nilainya kembali false bila prosesnya mati.
+     */
+    static volatile boolean connected = false;
+
+    @Override
+    public void onListenerConnected() {
+        connected = true;
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        connected = false;
+    }
+
+    @Override
+    public void onDestroy() {
+        connected = false;
+        super.onDestroy();
+    }
+
     static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
         "com.bca",
         "com.bca.mybca.omni.android",

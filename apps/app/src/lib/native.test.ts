@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NATIVE_RETURN_TO, createLoginAttempt, nativeLoginUrl, parseNativeCallback } from './auth';
-import { autoCaptureEnabled, runAutoCapture } from './native';
+import { autoCaptureState, runAutoCapture } from './native';
 
 describe('login native: PKCE tahap tukar-kode', () => {
   it('verifier & challenge: S256 base64url 43 karakter, acak tiap percobaan', async () => {
@@ -119,7 +119,7 @@ describe('plugin auto-catat', () => {
   it('proxy plugin Capacitor tidak pernah di-await langsung (then() diteruskan ke native)', async () => {
     // Tiruan perilaku Capacitor: properti apa pun, termasuk `then`, menjadi panggilan native.
     const methods: Record<string, () => Promise<unknown>> = {
-      isEnabled: async () => ({ enabled: true }),
+      isEnabled: async () => ({ enabled: true, connected: true, xiaomi: false }),
       pending: async () => ({ items: [] }),
     };
     const proxy = new Proxy(
@@ -134,15 +134,56 @@ describe('plugin auto-catat', () => {
     vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
     try {
       const outcome = Promise.race([
-        autoCaptureEnabled(),
+        autoCaptureState(),
         new Promise((r) => setTimeout(() => r('macet'), 500)),
       ]);
-      expect(await outcome).toBe(true);
+      expect(await outcome).toEqual({ state: 'on', xiaomi: false });
       expect(await runAutoCapture()).toBeNull();
     } finally {
       vi.doUnmock('@capacitor/core');
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('pembaca notifikasi yang tidak berjalan', () => {
+  /** `connectAfter` = jumlah reconnect sampai tersambung; null = HP selalu menolak. */
+  async function check(enabled: boolean, connectAfter: number | null) {
+    const reconnect = vi.fn(async () => {});
+    vi.doMock('@capacitor/core', () => ({
+      registerPlugin: () => ({
+        isEnabled: async () => ({
+          enabled,
+          connected: connectAfter !== null && reconnect.mock.calls.length >= connectAfter,
+          xiaomi: true,
+        }),
+        reconnect,
+      }),
+    }));
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    vi.useFakeTimers();
+    try {
+      const both = [autoCaptureState(), autoCaptureState()];
+      await vi.runAllTimersAsync();
+      const [first, second] = await Promise.all(both);
+      expect(second).toBe(first);
+      return { state: first!.state, reconnects: reconnect.mock.calls.length };
+    } finally {
+      vi.useRealTimers();
+      vi.doUnmock('@capacitor/core');
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it('izin ada tetapi HP menolak: dicoba sambungkan sekali, lalu stalled', async () => {
+    expect(await check(true, null)).toEqual({ state: 'stalled', reconnects: 1 });
+  });
+  it('tersambung lagi setelah diminta: tidak ada peringatan', async () => {
+    expect(await check(true, 1)).toEqual({ state: 'on', reconnects: 1 });
+  });
+  it('sudah tersambung atau belum diizinkan: tidak menyentuh sambungannya', async () => {
+    expect(await check(true, 0)).toEqual({ state: 'on', reconnects: 0 });
+    expect(await check(false, null)).toEqual({ state: 'off', reconnects: 0 });
   });
 });
 
@@ -159,7 +200,7 @@ it('antrean notifikasi baru dihapus setelah dicatat; gagal mencatat = tetap di a
   vi.doMock('./autocatat', () => ({ processNotifications }));
   vi.doMock('@capacitor/core', () => ({
     registerPlugin: () => ({
-      isEnabled: async () => ({ enabled: true }),
+      isEnabled: async () => ({ enabled: true, connected: true, xiaomi: false }),
       pending: async () => ({ items }),
       done,
     }),

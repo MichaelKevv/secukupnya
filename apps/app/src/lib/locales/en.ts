@@ -440,6 +440,19 @@ const en: Record<string, string> = {
   'Login dibatalkan.': 'Sign-in cancelled.',
   Aktif: 'On',
   'Belum diaktifkan': 'Not enabled',
+  'Memeriksa…': 'Checking…',
+  'Izinnya aktif, tetapi HP ini tidak menjalankan pembaca notifikasi.':
+    'Access is on, but this phone is not running the notification reader.',
+  'Transaksi dari notifikasi belum akan tercatat. Cara membetulkannya:':
+    'Transactions from notifications will not be recorded yet. To fix it:',
+  'Ketuk "Buka Mulai otomatis", lalu nyalakan Secukupnya.':
+    'Tap "Open Autostart", then turn on Secukupnya.',
+  'Ketuk "Buka info aplikasi", lalu izinkan Secukupnya memakai baterai di latar.':
+    'Tap "Open app info", then allow Secukupnya to use battery in the background.',
+  'Ketuk "Kelola akses notifikasi", matikan Secukupnya, lalu nyalakan lagi.':
+    'Tap "Manage notification access", turn Secukupnya off, then on again.',
+  'Buka Mulai otomatis': 'Open Autostart',
+  'Buka info aplikasi': 'Open app info',
   'Kelola akses notifikasi': 'Manage notification access',
   'Aktifkan akses notifikasi': 'Allow notification access',
   '15rb / 15000 / 1,5jt': '15k / 15000 / 1,5jt',

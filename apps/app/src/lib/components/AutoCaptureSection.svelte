@@ -2,19 +2,22 @@
   import { t as _ } from '@tl/core';
   import { onMount } from 'svelte';
   import {
-    autoCaptureEnabled,
+    autoCaptureState,
     isNative,
+    openBackgroundSettings,
     openNotificationAccessSettings,
     runAutoCapture,
     unmatchedSources,
+    type CaptureState,
   } from '#lib/native';
   import ParserTest from './ParserTest.svelte';
 
-  let enabled = $state(false);
+  let capture = $state<CaptureState>();
+  const enabled = $derived(!!capture && capture.state !== 'off');
   let status = $state('');
   let unmatched = $state(unmatchedSources());
 
-  const refresh = async () => (enabled = await autoCaptureEnabled());
+  const refresh = async () => (capture = await autoCaptureState());
   onMount(() => {
     void refresh();
     // Kembali dari layar pengaturan sistem: periksa ulang izinnya.
@@ -26,6 +29,7 @@
   async function checkNow() {
     const r = await runAutoCapture();
     unmatched = unmatchedSources();
+    void refresh();
     status = r ? _('{0} transaksi dicatat', r.recorded) + '.' : _('Tidak ada notifikasi baru.');
   }
 </script>
@@ -38,13 +42,44 @@
         'Membaca notifikasi BCA, Mandiri, BRI, GoPay, OVO, DANA, dan ShopeePay untuk mencatat transaksi. Seluruhnya diproses di HP ini; teks notifikasi tidak dikirim ke mana pun. Notifikasi aplikasi lain tidak dibaca. Dompet harus bernama sama dengan sumbernya (mis. "BCA").',
       )}
     </p>
-    <p class="text-sm font-semibold">{enabled ? _('Aktif') : _('Belum diaktifkan')}</p>
+    {#if capture?.state === 'stalled'}
+      <div class="notice notice-error flex flex-col gap-2" role="alert">
+        <p class="font-semibold">
+          {_('Izinnya aktif, tetapi HP ini tidak menjalankan pembaca notifikasi.')}
+        </p>
+        <p>{_('Transaksi dari notifikasi belum akan tercatat. Cara membetulkannya:')}</p>
+        <ol class="flex list-decimal flex-col gap-1 pl-5">
+          {#if capture.xiaomi}
+            <li>{_('Ketuk "Buka Mulai otomatis", lalu nyalakan Secukupnya.')}</li>
+          {:else}
+            <li>
+              {_('Ketuk "Buka info aplikasi", lalu izinkan Secukupnya memakai baterai di latar.')}
+            </li>
+          {/if}
+          <li>{_('Ketuk "Kelola akses notifikasi", matikan Secukupnya, lalu nyalakan lagi.')}</li>
+        </ol>
+      </div>
+    {:else}
+      <p class="text-sm font-semibold">
+        {!capture ? _('Memeriksa…') : enabled ? _('Aktif') : _('Belum diaktifkan')}
+      </p>
+    {/if}
     <div class="flex flex-wrap gap-2">
+      {#if capture?.state === 'stalled'}
+        <button class="btn btn-primary" onclick={openBackgroundSettings}>
+          {capture.xiaomi ? _('Buka Mulai otomatis') : _('Buka info aplikasi')}
+        </button>
+      {/if}
       <button class="btn btn-secondary" onclick={openNotificationAccessSettings}>
         {enabled ? _('Kelola akses notifikasi') : _('Aktifkan akses notifikasi')}
       </button>
       {#if enabled}
-        <button class="btn btn-primary" onclick={checkNow}>{_('Periksa sekarang')}</button>
+        <button
+          class="btn {capture?.state === 'stalled' ? 'btn-secondary' : 'btn-primary'}"
+          onclick={checkNow}
+        >
+          {_('Periksa sekarang')}
+        </button>
       {/if}
     </div>
     {#if status}<p class="notice notice-ok" role="status">{status}</p>{/if}
