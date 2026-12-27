@@ -98,7 +98,10 @@ test('laporan 12 bulan: rata-rata, bulan boros, dan transaksinya', async ({ page
   await shot(page, 'laporan');
   await detail.getByRole('link', { name: 'Lihat transaksinya' }).click();
   await expect(page.getByRole('heading', { name: 'Riwayat', level: 1 })).toBeAttached();
-  await expect(page.getByText('Maret 2026', { exact: true })).toBeVisible();
+  // Pemilih bulan ada dua (HP dan web); hanya satu yang tampil.
+  await expect(
+    page.getByText('Maret 2026', { exact: true }).filter({ visible: true }),
+  ).toHaveCount(1);
   await expect(page.getByText('belanja').first()).toBeAttached();
 });
 
