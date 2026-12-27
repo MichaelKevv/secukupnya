@@ -4,7 +4,15 @@ import { createApp } from '../../../api/src/app';
 import type { AuthProvider } from '../../../api/src/auth';
 import { createTestD1 } from '../../../api/test/d1-shim';
 import { db } from './db';
-import { addTransaction, ensureSeed, setBudget, setMonthlyBudget, softDelete } from './repo';
+import {
+  addTransaction,
+  addTransactions,
+  addTransfer,
+  ensureSeed,
+  setBudget,
+  setMonthlyBudget,
+  softDelete,
+} from './repo';
 import { claimSyncUser, hasUnsyncedChanges, syncOnce } from './sync';
 
 async function resetLocal() {
@@ -21,6 +29,51 @@ async function resetLocal() {
 }
 
 beforeEach(resetLocal);
+
+describe('beberapa catatan sekaligus', () => {
+  async function twoWallets() {
+    await ensureSeed();
+    const cash = (await db.wallets.toArray())[0]!;
+    const bank = { ...cash, id: '018f0000-0000-7000-8000-0000000000b1', name: 'BCA' };
+    await db.wallets.put(bank);
+    return { cash, bank };
+  }
+
+  it('transfer dengan biaya: tujuan menerima utuh, biaya jadi pengeluaran dompet asal', async () => {
+    const { cash, bank } = await twoWallets();
+    const move = { kind: 'transfer' as const, walletId: bank.id, toWalletId: cash.id };
+    await addTransfer({ ...move, amount: 100_000 }, 2_500);
+    const rows = await db.transactions.toArray();
+    expect(walletBalance(cash, rows, [])).toBe(100_000);
+    expect(walletBalance(bank, rows, [])).toBe(-102_500);
+    const fee = rows.find((t) => t.kind === 'expense')!;
+    expect(fee.note).toBe('Biaya admin transfer');
+    expect((await db.categories.get(fee.categoryId!))?.name).toBe('Lainnya');
+
+    // Kategori yang diganti pengguna dipakai untuk biaya berikutnya; tanpa biaya = satu baris.
+    const bills = (await db.categories.toArray()).find((c) => c.name === 'Tagihan')!;
+    await db.transactions.update(fee.id, { categoryId: bills.id });
+    await addTransfer({ ...move, amount: 50_000 }, 6_500);
+    expect((await db.transactions.toArray()).find((t) => t.amount === 6_500)?.categoryId).toBe(
+      bills.id,
+    );
+    await addTransfer({ ...move, amount: 10_000 }, 0);
+    expect(await db.transactions.count()).toBe(5);
+  });
+
+  it('satu catatan ditolak = tidak ada yang tersimpan', async () => {
+    const { cash } = await twoWallets();
+    const ok = { kind: 'expense' as const, amount: 20_000, walletId: cash.id };
+    await expect(addTransactions([ok, { ...ok, walletId: 'tidak-ada' }])).rejects.toThrow();
+    const move = { kind: 'transfer' as const, amount: 1_000, walletId: cash.id };
+    await expect(addTransfer({ ...move, toWalletId: 'x' }, 2_500)).rejects.toThrow();
+    await expect(
+      addTransfer({ ...move, toWalletId: '018f0000-0000-7000-8000-0000000000b1' }, -5),
+    ).rejects.toThrow();
+    expect(await db.transactions.count()).toBe(0);
+    expect(await db.outbox.where('key').startsWith('transaction').count()).toBe(0);
+  });
+});
 
 describe('repo', () => {
   it('seed membuat dompet Tunai + kategori Indonesia, dan aman dipanggil berulang', async () => {

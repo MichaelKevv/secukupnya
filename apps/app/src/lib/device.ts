@@ -55,12 +55,15 @@ export async function listenForActions(run: (action: string) => void): Promise<v
   await api.addListener('action', () => void take());
   await take();
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  await LocalNotifications.addListener('localNotificationActionPerformed', () => run('bills'));
+  await LocalNotifications.addListener('localNotificationActionPerformed', (e) =>
+    run((e.notification.extra as { action?: string } | null)?.action ?? 'bills'),
+  );
 }
 
-// ---------------------------------------------------------------- pengingat tagihan
+// ---------------------------------------------------------------- pengingat
 
-const CHANNEL = 'tagihan';
+/** Saluran terpisah, supaya di pengaturan Android bisa dibisukan satu per satu. */
+const CHANNEL = { bills: 'tagihan', daily: 'mencatat' } as const;
 
 export async function askNotificationPermission(): Promise<boolean> {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -70,7 +73,7 @@ export async function askNotificationPermission(): Promise<boolean> {
 /** Ganti seluruh jadwal pengingat. Daftar kosong = matikan semua. */
 export async function scheduleReminders(
   reminders: readonly BillReminder[],
-  channelName: string,
+  channelNames: Record<keyof typeof CHANNEL, string>,
 ): Promise<void> {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
   const { notifications: pending } = await LocalNotifications.getPending();
@@ -78,13 +81,18 @@ export async function scheduleReminders(
   const gone = pending.filter((p) => !keep.has(p.id)).map((p) => ({ id: p.id }));
   if (gone.length) await LocalNotifications.cancel({ notifications: gone });
   if (reminders.length === 0) return;
-  await LocalNotifications.createChannel({ id: CHANNEL, name: channelName, importance: 4 });
+  for (const key of ['bills', 'daily'] as const) {
+    if (!reminders.some((r) => !!r.daily === (key === 'daily'))) continue;
+    const channel = { id: CHANNEL[key], name: channelNames[key], importance: 4 as const };
+    await LocalNotifications.createChannel(channel);
+  }
   await LocalNotifications.schedule({
     notifications: reminders.map((r) => ({
       id: r.id,
       title: r.title,
       body: r.body,
-      channelId: CHANNEL,
+      channelId: r.daily ? CHANNEL.daily : CHANNEL.bills,
+      extra: { action: r.daily ? 'entry' : 'bills' },
       smallIcon: 'ic_stat_secukupnya',
       // Bawaan plugin `true` membuka layar izin "Alarm & pengingat"; selisih beberapa menit tak apa.
       isExactNotification: false,

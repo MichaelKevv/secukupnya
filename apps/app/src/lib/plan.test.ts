@@ -155,6 +155,8 @@ describe('kuota catat cepat', () => {
     for (let i = 0; i < FREE_LIMITS.quickText; i++) countQuickText(day1);
     expect(quickTextLeft(day1)).toBe(0);
     expect(quickTextLeft(day2)).toBe(FREE_LIMITS.quickText);
+    countQuickText(day2, 3); // tiga catatan dalam satu kalimat
+    expect(quickTextLeft(day2)).toBe(FREE_LIMITS.quickText - 3);
     premium();
     expect(quickTextLeft(day1)).toBeNull();
   });

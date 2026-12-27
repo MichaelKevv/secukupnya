@@ -8,6 +8,7 @@
     hasOperator,
     minorDigits,
     moveToDay,
+    parseFee,
     parseQuickEntry,
     pressDigits,
     type ReceiptGuess,
@@ -15,7 +16,7 @@
   import { db } from '#lib/db';
   import { recentEntries } from '#lib/history';
   import { live } from '#lib/live.svelte';
-  import { addTransaction } from '#lib/repo';
+  import { addTransfer, addTransaction } from '#lib/repo';
   import AllowanceEffect from './AllowanceEffect.svelte';
   import Icon from './Icon.svelte';
   import PhotoField from './PhotoField.svelte';
@@ -64,6 +65,7 @@
   let walletId = $state(last.wallet ?? '');
   let toWalletId = $state('');
   let note = $state('');
+  let feeText = $state('');
   let photo = $state<Blob | null>(null);
   const today = dayKey(Date.now());
   let day = $state(today);
@@ -80,6 +82,9 @@
   );
   const activeTo = $derived(destWallets.find((w) => w.id === toWalletId) ?? destWallets[0]);
   const amount = $derived(evalMoneyExpr(expr, currency));
+
+  /** Biaya admin transfer; null = isiannya tidak terbaca. */
+  const fee = $derived(kind === 'transfer' ? parseFee(feeText, currency) : 0);
 
   const ordered = $derived.by(() => {
     if (kind === 'transfer') return [];
@@ -154,9 +159,13 @@
       error = _('Perlu dompet tujuan dengan mata uang yang sama.');
       return;
     }
+    if (fee === null) {
+      error = _('Biaya admin tidak terbaca. Contoh: 2500');
+      return;
+    }
     saving = true;
     try {
-      const tx = await addTransaction({
+      const draft = {
         kind,
         amount,
         walletId: activeWallet.id,
@@ -164,12 +173,14 @@
         categoryId: kind === 'transfer' ? null : (activeCategory?.id ?? null),
         note,
         occurredAt: day === today ? Date.now() : moveToDay(Date.now(), day),
-      });
+      };
+      const tx = await (kind === 'transfer' ? addTransfer(draft, fee) : addTransaction(draft));
       if (photo) await (await import('#lib/photos')).savePhoto(tx.id, photo);
       remember();
       expr = '';
       photo = null;
       note = '';
+      feeText = '';
       onsaved?.();
     } catch (err) {
       error = err instanceof Error ? err.message : _('Terjadi kesalahan');
@@ -268,6 +279,23 @@
           </span>
         {/each}
       </div>
+      <label class="flex items-center gap-3 text-sm font-semibold">
+        <span class="flex-1">{_('Biaya admin (opsional)')}</span>
+        <input
+          class="field num w-32 shrink-0"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="0"
+          {@attach moneyInput(currency)}
+          bind:value={feeText}
+          oninput={() => (error = '')}
+        />
+      </label>
+      {#if fee && amount !== null && activeWallet}
+        <p class="text-xs text-muted" aria-live="polite">
+          {_('{0} berkurang {1}', nameOf(activeWallet), formatMoney(amount + fee, currency))}
+        </p>
+      {/if}
     </div>
   {:else}
     <div class="cats" role="radiogroup" aria-label={_('Kategori')}>

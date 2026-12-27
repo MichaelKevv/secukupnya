@@ -98,3 +98,8 @@ export function parseMoneyInput(input: string, currency: string = BASE_CURRENCY)
   const result = Number(wholeText) * 10 ** d + (d > 0 ? Number(frac) : 0);
   return Number.isSafeInteger(result) && result > 0 ? result : null;
 }
+
+/** Isian biaya opsional: kosong atau nol = 0 (tanpa biaya), tidak terbaca = null. */
+export function parseFee(input: string, currency: string = BASE_CURRENCY): number | null {
+  return /^[0.,\s]*$/.test(input) ? 0 : parseMoneyInput(input, currency);
+}

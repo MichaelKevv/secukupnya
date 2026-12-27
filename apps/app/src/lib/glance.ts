@@ -2,6 +2,7 @@ import {
   allowanceAhead,
   billReminders,
   dailyAllowance,
+  dailyReminders,
   formatRupiah,
   periodOf,
   t as _,
@@ -12,10 +13,12 @@ import { scheduleReminders, updateWidget } from './device';
 import { settings } from './settings.svelte';
 
 /**
- * Menjaga widget dan pengingat tagihan (Android) selalu sesuai data: dihitung ulang sesaat setelah ada
+ * Menjaga widget dan pengingat (Android) selalu sesuai data: dihitung ulang sesaat setelah ada
  * perubahan dari mana pun, termasuk sync, dan setiap aplikasi dibuka.
  */
 const REMIND_KEY = 'bill_reminders';
+const DAILY_KEY = 'daily_reminder';
+export const DAILY_DEFAULT = '20:00';
 const SETTLE_MS = 800;
 
 export const remindersOn = (): boolean => localStorage.getItem(REMIND_KEY) === '1';
@@ -23,6 +26,15 @@ export const remindersOn = (): boolean => localStorage.getItem(REMIND_KEY) === '
 export async function setReminders(on: boolean): Promise<void> {
   if (on) localStorage.setItem(REMIND_KEY, '1');
   else localStorage.removeItem(REMIND_KEY);
+  await refreshGlance();
+}
+
+/** Jam pengingat mencatat ("20:00"); null = mati (bawaan). */
+export const dailyReminderTime = (): string | null => localStorage.getItem(DAILY_KEY);
+
+export async function setDailyReminder(time: string | null): Promise<void> {
+  if (time) localStorage.setItem(DAILY_KEY, time);
+  else localStorage.removeItem(DAILY_KEY);
   await refreshGlance();
 }
 
@@ -65,9 +77,13 @@ export async function refreshGlance(data?: Data): Promise<void> {
   const now = Date.now();
   await updateWidget(widgetData(d, now, settings.startDay));
   const currency = new Map(d.wallets.map((w) => [w.id, w.currency]));
+  const daily = dailyReminderTime();
   await scheduleReminders(
-    remindersOn() ? billReminders(d.items, d.txs, (id) => currency.get(id), now) : [],
-    _('Pengingat tagihan'),
+    [
+      ...(remindersOn() ? billReminders(d.items, d.txs, (id) => currency.get(id), now) : []),
+      ...(daily ? dailyReminders(daily, d.txs, now, -new Date(now).getTimezoneOffset()) : []),
+    ],
+    { bills: _('Pengingat tagihan'), daily: _('Pengingat mencatat') },
   );
 }
 

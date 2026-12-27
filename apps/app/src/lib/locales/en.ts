@@ -91,8 +91,6 @@ const en: Record<string, string> = {
   'Catatan utang tidak ditemukan': 'Debt record not found',
   'Coba lagi dalam {0} detik.': 'Try again in {0} seconds.',
   'Cocokkan kolom': 'Match columns',
-  'Contoh: "gaji 5jt", "tf 100rb bca ke tunai"':
-    'Examples: "salary 5000k", "transfer 100k bca to cash"',
   'Daftar dompet': 'Wallet list',
   'Daftar kategori': 'Category list',
   'Daftar tujuan': 'Goal list',
@@ -736,6 +734,24 @@ const en: Record<string, string> = {
   'Lihat transaksinya': 'See its transactions',
   'Per bulan': 'By month',
   Bulan: 'Month',
+  'Biaya admin (opsional)': 'Transfer fee (optional)',
+  'Biaya admin transfer': 'Transfer fee',
+  'Biaya admin tidak terbaca. Contoh: 2500': 'Could not read the fee. Example: 2500',
+  '{0} berkurang {1}': '{0} goes down by {1}',
+  '"{0}" belum ada nominalnya': '"{0}" has no amount yet',
+  'Contoh: "gaji 5jt", "kopi 20rb, parkir 2rb"':
+    'Examples: "salary 5000k", "coffee 20k, parking 2k"',
+  'Belum ada yang disimpan. Tulis nominal untuk "{0}".':
+    'Nothing has been saved. Write an amount for "{0}".',
+  'Ada {0} catatan, sisa catat cepat hari ini {1}. Belum ada yang disimpan.':
+    'That is {0} records, but only {1} quick entries are left today. Nothing has been saved.',
+  'Sudah mencatat hari ini?': 'Logged anything today?',
+  'Belum ada catatan hari ini. Ketuk untuk mencatat.': 'No records yet today. Tap to add one.',
+  'Pengingat mencatat': 'Logging reminder',
+  'Ingatkan mencatat': 'Remind me to log',
+  'Sekali sehari, hanya bila hari itu belum ada catatan.':
+    'Once a day, only if nothing is recorded that day.',
+  'Jam pengingat': 'Reminder time',
 };
 
 export default en;

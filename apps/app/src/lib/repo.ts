@@ -1,6 +1,6 @@
 import type { Table } from 'dexie';
 import { t as _ } from '@tl/core';
-import { budgetId, nextStamp, SEED_ID_PREFIX, uuidv7 } from '@tl/core';
+import { budgetId, learnCategory, nextStamp, SEED_ID_PREFIX, uuidv7 } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
   budgetSchema,
@@ -10,6 +10,7 @@ import {
   type Wallet,
 } from '@tl/shared';
 import { db, TABLE_OF, tombstone } from './db';
+import { recentEntries } from './history';
 import { assertWithinLimit } from './plan';
 
 export interface TransactionDraft {
@@ -40,11 +41,12 @@ async function validateDraft(draft: TransactionDraft): Promise<Wallet> {
   return wallet;
 }
 
-export async function addTransaction(draft: TransactionDraft): Promise<Transaction> {
+/** Baris siap simpan. `order` menjaga urutan tampil catatan yang dibuat bersamaan. */
+async function newTransaction(draft: TransactionDraft, order = 0): Promise<Transaction> {
   const wallet = await validateDraft(draft);
   const now = Date.now();
-  const tx = transactionSchema.parse({
-    id: uuidv7(now),
+  return transactionSchema.parse({
+    id: uuidv7(now + order),
     kind: draft.kind,
     amount: draft.amount,
     currency: wallet.currency,
@@ -56,8 +58,54 @@ export async function addTransaction(draft: TransactionDraft): Promise<Transacti
     updatedAt: now,
     deletedAt: null,
   });
+}
+
+export async function addTransaction(draft: TransactionDraft): Promise<Transaction> {
+  const tx = await newTransaction(draft);
   await db.transactions.add(tx);
   return tx;
+}
+
+/** Simpan beberapa catatan sekaligus: semuanya, atau tidak sama sekali. */
+export async function addTransactions(drafts: readonly TransactionDraft[]): Promise<Transaction[]> {
+  return db.transaction('rw', db.transactions, db.wallets, db.categories, async () => {
+    const txs: Transaction[] = [];
+    for (const [i, draft] of drafts.entries()) txs.push(await newTransaction(draft, i));
+    await db.transactions.bulkAdd(txs);
+    return txs;
+  });
+}
+
+/**
+ * Transfer beserta biaya adminnya (0 = tanpa biaya). Biaya adalah pengeluaran biasa dari dompet asal,
+ * jadi dompet tujuan menerima utuh dan laporan hanya menghitung biayanya. Kategorinya mengikuti
+ * pilihan pengguna terakhir untuk catatan yang sama, awalnya "Lainnya".
+ */
+export async function addTransfer(draft: TransactionDraft, fee: number): Promise<Transaction> {
+  if (fee === 0) return addTransaction(draft);
+  const note = _('Biaya admin transfer');
+  const categories = await db.categories
+    .filter((c) => c.kind === 'expense' && c.deletedAt === null && !c.archived)
+    .toArray();
+  const learned = learnCategory(note, await recentEntries(), (id) =>
+    categories.some((c) => c.id === id),
+  );
+  const occurredAt = draft.occurredAt ?? Date.now();
+  const [tx] = await addTransactions([
+    { ...draft, occurredAt },
+    {
+      kind: 'expense',
+      amount: fee,
+      walletId: draft.walletId,
+      categoryId:
+        (learned?.exact ? learned.categoryId : null) ??
+        categories.find((c) => c.name === 'Lainnya')?.id ??
+        null,
+      note,
+      occurredAt,
+    },
+  ]);
+  return tx!;
 }
 
 /** Ubah transaksi yang ada (semua field kecuali id). Divalidasi ulang seperti transaksi baru. */

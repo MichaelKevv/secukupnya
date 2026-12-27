@@ -2,9 +2,10 @@
   import { t as _ } from '@tl/core';
   import { onMount } from 'svelte';
   import { pinWidget } from '#lib/device';
+  import DailyReminder from './DailyReminder.svelte';
   import RemindersToggle from './RemindersToggle.svelte';
 
-  /** Android: widget jatah harian dan pengingat tagihan. */
+  /** Android: widget jatah harian dan pengingat. */
   let message = $state('');
   let version = $state('');
   onMount(async () => {
@@ -29,6 +30,7 @@
     {_('Pasang widget jatah harian')}
   </button>
   {#if message}<p class="text-sm text-muted" role="status">{message}</p>{/if}
+  <DailyReminder />
   <RemindersToggle />
   {#if version}<p class="text-xs text-muted">{_('Versi aplikasi {0}', version)}</p>{/if}
 </section>

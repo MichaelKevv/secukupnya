@@ -65,7 +65,7 @@ export function quickTextLeft(now = Date.now()): number | null {
   return remaining('quickText', quickUsed(now), isPremium(now));
 }
 
-/** Catat satu pemakaian catat cepat (panggil SETELAH transaksi tersimpan). */
-export function countQuickText(now = Date.now()): void {
-  store()?.setItem(QUICK_KEY, JSON.stringify({ day: dayKey(now), count: quickUsed(now) + 1 }));
+/** Catat `n` pemakaian catat cepat, satu per transaksi (panggil SETELAH tersimpan). */
+export function countQuickText(now = Date.now(), n = 1): void {
+  store()?.setItem(QUICK_KEY, JSON.stringify({ day: dayKey(now), count: quickUsed(now) + n }));
 }

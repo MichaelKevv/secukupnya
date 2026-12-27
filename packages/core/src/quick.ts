@@ -265,7 +265,12 @@ const KEYWORDS: Record<string, string[]> = {
 /** Kata umum: hanya dipakai bila tidak ada yang lebih khusus ("beli obat" = Kesehatan). */
 const WEAK = new Set(['beli', 'buy', 'toko', 'belanja', 'shopping']);
 
-const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}.,&]/gu, '');
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}.,&]/gu, '')
+    .replace(/[.,]+$/, '') // "20rb," dan "20.000,-"
+    .replace(/(\.\d{3}),00$/, '$1'); // "20.000,00"
 const words = (s: string) => s.trim().split(/\s+/).map(norm).filter(Boolean);
 /** Nama tersimpan dan nama tampilannya ("Tunai" dan "Cash"): keduanya boleh diketik pengguna. */
 const aliases = (x: { id: string; name: string }) => [...new Set([x.name, nameOf(x)])].map(words);
@@ -429,4 +434,40 @@ export function parseQuickEntry(
     }
   }
   return { amount: amt.value, kind, walletId, toWalletId, categoryId, note };
+}
+
+/** Satu bagian dari "kopi 20rb, parkir 2rb"; `entry` null = nominalnya tidak terbaca. */
+export interface QuickPart {
+  text: string;
+  entry: QuickEntry | null;
+}
+
+/** Di bawah ini bukan harga dalam Rupiah, melainkan jumlah barang ("2 nasi"). */
+const MIN_LISTED = 100;
+
+/**
+ * Baca satu atau beberapa catatan yang dipisah koma atau titik koma. Koma hanya memisah bila diikuti
+ * spasi atau huruf, jadi "1,5jt", "Rp 20.000,00", dan "Rp 20.000,-" tetap utuh. Bila nominalnya cuma
+ * ada di bagian terakhir ("nasi goreng, es teh 25rb"), itu satu catatan dengan satu harga.
+ * `forced[i]` = jenis yang dipilih pengguna untuk catatan ke-i.
+ */
+export function parseQuickEntries(
+  text: string,
+  wallets: readonly QuickWallet[],
+  categories: readonly QuickCategory[],
+  forced: readonly ('income' | 'expense' | undefined)[] = [],
+  past: readonly PastEntry[] = [],
+): QuickPart[] {
+  const read = (s: string, i: number) => parseQuickEntry(s, wallets, categories, forced[i], past);
+  const parts = text
+    .split(/[;\n]|,(?=[\s\p{L}])/u)
+    .map((s) => s.trim().replace(/,$/, ''))
+    .filter(Boolean);
+  const listed = parts.map((s, i) => {
+    const entry = read(s, i);
+    return { text: s, entry: entry && entry.amount >= MIN_LISTED ? entry : null };
+  });
+  if (listed.length > 1 && listed.slice(0, -1).some((p) => p.entry)) return listed;
+  const whole = text.trim();
+  return whole ? [{ text: whole, entry: read(whole, 0) }] : [];
 }

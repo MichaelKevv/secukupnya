@@ -28,6 +28,8 @@ export interface BillReminder {
   at: number;
   title: string;
   body: string;
+  /** Pengingat mencatat harian: diketuk membuka lembar Catat, bukan halaman tagihan. */
+  daily?: true;
 }
 
 const REMIND_AT_MS = 9 * 3_600_000; // 09.00 WIB
@@ -66,6 +68,42 @@ export function billReminders(
       at: g.at,
       title: g.today ? t('Tagihan jatuh tempo hari ini') : t('Tagihan jatuh tempo besok'),
       body: g.names.join(', '),
+    }));
+}
+
+/** Dijadwalkan ulang setiap aplikasi dibuka; berhenti sendiri bila dua minggu tidak dibuka. */
+const DAILY_AHEAD = 14;
+
+/**
+ * Pengingat mencatat pada jam `time` ("20:00") menurut jam HP, kecuali di hari yang sudah ada
+ * catatannya. Teksnya tidak memuat nominal karena terlihat di layar kunci.
+ */
+export function dailyReminders(
+  time: string,
+  txs: readonly Pick<Transaction, 'occurredAt' | 'deletedAt'>[],
+  nowMs: number,
+  /** Selisih zona waktu HP dari UTC, dalam menit (WIB = 420). */
+  offsetMinutes: number,
+): BillReminder[] {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!m) return [];
+  const offset = offsetMinutes * 60_000;
+  const dayOf = (ms: number) => Math.floor((ms + offset) / DAY_MS);
+  const recorded = new Set(txs.filter((x) => x.deletedAt === null).map((x) => dayOf(x.occurredAt)));
+  const today = dayOf(nowMs);
+  return Array.from({ length: DAILY_AHEAD }, (_, i) => today + i)
+    .map((day) => ({
+      day,
+      at: day * DAY_MS - offset + (Number(m[1]) * 60 + Number(m[2])) * 60_000,
+    }))
+    .filter(({ day, at }) => at > nowMs && !recorded.has(day))
+    .map(({ day, at }) => ({
+      // Akhiran 2: pengingat tagihan memakai 0 dan 1 di tanggal yang sama.
+      id: Number(new Date(day * DAY_MS).toISOString().slice(0, 10).replaceAll('-', '')) * 10 + 2,
+      at,
+      title: t('Sudah mencatat hari ini?'),
+      body: t('Belum ada catatan hari ini. Ketuk untuk mencatat.'),
+      daily: true as const,
     }));
 }
 

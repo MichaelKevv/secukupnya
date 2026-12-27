@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SEED_ID_PREFIX, setDictionary } from './i18n';
-import { parseQuickEntry } from './quick';
+import { parseQuickEntries, parseQuickEntry } from './quick';
 
 const wallets = [
   { id: 'w-tunai', name: 'Tunai' },
@@ -197,5 +197,44 @@ describe('parseQuickEntry bahasa Inggris', () => {
     expect(run('hiburan 10k tunai')).toMatchObject({ walletId: cash.id, categoryId: other.id });
     // Dua sebutan untuk dompet yang sama bukan transfer.
     expect(run('transfer 10k cash tunai')!.kind).toBe('expense');
+  });
+});
+
+describe('parseQuickEntries', () => {
+  const amounts = (text: string) =>
+    parseQuickEntries(text, [], []).map((p) => p.entry?.amount ?? p.text);
+
+  it('memisah beberapa catatan dengan koma atau titik koma', () => {
+    expect(amounts('kopi 20rb, parkir 2rb')).toEqual([20_000, 2_000]);
+    expect(amounts('kopi 20rb,parkir 2rb; bensin 1,5jt')).toEqual([20_000, 2_000, 1_500_000]);
+    expect(parseQuickEntries('kopi 20rb, parkir 2rb', [], [])[1]!.entry!.note).toBe('parkir');
+  });
+
+  it.each([
+    ['servis 1,5jt', 1_500_000],
+    ['beras Rp 20.000,00', 20_000],
+    ['beras Rp 20.000,-', 20_000],
+    ['kopi 20rb,', 20_000],
+  ])('"%s" tidak terpotong', (text, amount) => {
+    expect(amounts(text)).toEqual([amount]);
+  });
+
+  it('satu harga di akhir = satu catatan, jumlah barang bukan harga', () => {
+    expect(amounts('nasi goreng, es teh 25rb')).toEqual([25_000]);
+    expect(amounts('2 nasi, es teh 25rb')).toEqual([25_000]);
+  });
+
+  it('bagian tanpa nominal ditunjukkan, bukan dibuang', () => {
+    expect(amounts('kopi 20rb, parkir')).toEqual([20_000, 'parkir']);
+    expect(amounts('kopi 20rb, parkir, roti 5rb')).toEqual([20_000, 'parkir', 5_000]);
+  });
+
+  it('jenis yang dipilih hanya mengenai catatan itu', () => {
+    const kinds = parseQuickEntries('titipan 50rb, kopi 20rb', [], [], ['income']);
+    expect(kinds.map((p) => p.entry!.kind)).toEqual(['income', 'expense']);
+  });
+
+  it('teks kosong = tidak ada bagian', () => {
+    expect(parseQuickEntries('  ', [], [])).toEqual([]);
   });
 });

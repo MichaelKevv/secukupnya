@@ -7,6 +7,7 @@
     formatMoney,
     monthOf,
     parseBalance,
+    parseFee,
     parseMoneyInput,
     editableAmount,
     walletBalance,
@@ -165,6 +166,7 @@
   let from = $state('');
   let to = $state('');
   let transferText = $state('');
+  let feeText = $state('');
   let transferNote = $state('');
   let transferOk = $state('');
   const fromId = $derived(from || active[0]?.id || '');
@@ -181,16 +183,17 @@
       error = _('Nominal transfer tidak valid.');
       return;
     }
+    const fee = parseFee(feeText, fromCurrency);
+    if (fee === null) {
+      error = _('Biaya admin tidak terbaca. Contoh: 2500');
+      return;
+    }
     try {
-      const { addTransaction } = await import('#lib/repo');
-      await addTransaction({
-        kind: 'transfer',
-        amount,
-        walletId: fromId,
-        toWalletId: toId,
-        note: transferNote,
-      });
+      const { addTransfer } = await import('#lib/repo');
+      const draft = { kind: 'transfer' as const, amount, walletId: fromId, toWalletId: toId };
+      await addTransfer({ ...draft, note: transferNote }, fee);
       transferText = '';
+      feeText = '';
       transferNote = '';
       error = '';
       transferOk = _('Transfer dicatat.');
@@ -463,6 +466,17 @@
               placeholder={fromCurrency === BASE_CURRENCY ? '50rb' : '10.00'}
               {@attach moneyInput(fromCurrency)}
               bind:value={transferText}
+            />
+          </label>
+          <label class="field-label">
+            {_('Biaya admin (opsional)')}
+            <input
+              class="field num"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="0"
+              {@attach moneyInput(fromCurrency)}
+              bind:value={feeText}
             />
           </label>
           <label class="field-label">

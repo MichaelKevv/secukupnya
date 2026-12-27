@@ -1,6 +1,6 @@
 import type { Recurring } from '@tl/shared';
 import { describe, expect, it } from 'vitest';
-import { allowanceAhead, billReminders, isNewerVersion } from './glance';
+import { allowanceAhead, billReminders, dailyReminders, isNewerVersion } from './glance';
 import { occurrenceId } from './recurring';
 
 const now = Date.parse('2026-12-18T10:00:00+07:00');
@@ -87,4 +87,31 @@ it('isNewerVersion', () => {
   expect(isNewerVersion('v0.4.0', '0.4.1')).toBe(false);
   expect(isNewerVersion('v0.5.0', '0.0.0-dev')).toBe(false);
   expect(isNewerVersion('beta', '0.4.1')).toBe(false);
+});
+
+describe('dailyReminders', () => {
+  const at = (iso: string) => ({ occurredAt: Date.parse(iso), deletedAt: null });
+  const plan = (txs: Parameters<typeof dailyReminders>[1], offset = 420, time = '20:00') =>
+    dailyReminders(time, txs, now, offset);
+
+  it('14 hari ke depan pada jam pilihan, tanpa nominal, id beda dari tagihan', () => {
+    const all = plan([]);
+    expect(all).toHaveLength(14);
+    expect(wib(all[0]!.at)).toBe('2026-12-18T20:00');
+    expect(all[0]!.id).toBe(202612182);
+    expect(all.every((r) => r.daily && !/\d/.test(r.title + r.body))).toBe(true);
+  });
+
+  it('hari yang sudah ada catatannya dilewati; catatan terhapus tidak dihitung', () => {
+    expect(wib(plan([at('2026-12-18T07:00:00+07:00')])[0]!.at)).toBe('2026-12-19T20:00');
+    expect(plan([{ ...at('2026-12-18T07:00:00+07:00'), deletedAt: 1 }])).toHaveLength(14);
+    expect(plan([at('2026-12-17T23:59:00+07:00')])).toHaveLength(14);
+  });
+
+  it('jam yang sudah lewat hari ini mulai besok; jam mengikuti zona waktu HP', () => {
+    expect(wib(plan([], 420, '09:30')[0]!.at)).toBe('2026-12-19T09:30');
+    expect(wib(plan([], 480)[0]!.at)).toBe('2026-12-18T19:00'); // 20.00 WITA
+  });
+
+  it('jam rusak = tidak ada pengingat', () => expect(plan([], 420, '25:00')).toEqual([]));
 });

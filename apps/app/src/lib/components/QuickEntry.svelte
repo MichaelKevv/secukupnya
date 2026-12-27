@@ -1,6 +1,12 @@
 <script lang="ts">
   import { nameOf, t as _ } from '@tl/core';
-  import { formatRupiah, isBaseCurrency, limitMessage, parseQuickEntry } from '@tl/core';
+  import {
+    formatRupiah,
+    isBaseCurrency,
+    limitMessage,
+    parseQuickEntries,
+    type QuickEntry,
+  } from '@tl/core';
   import { db } from '#lib/db';
   import { recentEntries } from '#lib/history';
   import { live } from '#lib/live.svelte';
@@ -40,23 +46,27 @@
     new Map(categories.current.map((c) => [c.id, `${c.icon} ${nameOf(c)}`])),
   );
 
+  type Entry = ReturnType<typeof complete>;
+
   const uid = $props.id();
   let text = $state('');
   let error = $state('');
-  /** Jenis yang dipilih sendiri lewat pratinjau; null = ikut tebakan. Berlaku untuk satu catatan. */
-  let forced = $state<'income' | 'expense' | null>(null);
+  /** Jenis yang dipilih sendiri lewat pratinjau, per catatan; kosong = ikut tebakan. */
+  let forced = $state<('income' | 'expense' | undefined)[]>([]);
   /** Sisa kuota catat cepat hari ini (paket gratis); null = tanpa batas. */
   let left = $state(quickTextLeft());
 
-  const quick = $derived.by(() => {
-    const p = parseQuickEntry(
-      text,
-      wallets.current,
-      categories.current,
-      forced ?? undefined,
-      past.current,
-    );
-    if (!p) return null;
+  const parts = $derived(
+    parseQuickEntries(text, wallets.current, categories.current, forced, past.current).map((p) => ({
+      text: p.text,
+      entry: p.entry && complete(p.entry),
+    })),
+  );
+  const entries = $derived(parts.flatMap((p) => p.entry ?? []));
+  /** Bagian yang belum terbaca di antara beberapa catatan. */
+  const unread = $derived(parts.length > 1 ? parts.filter((p) => !p.entry) : []);
+
+  function complete(p: QuickEntry) {
     const fallback =
       p.kind === 'transfer'
         ? null
@@ -66,17 +76,18 @@
       walletId: p.walletId ?? wallets.current[0]?.id ?? '',
       categoryId: p.categoryId ?? fallback?.id ?? null,
     };
-  });
-  const showEffect = $derived(
-    effect &&
-      (quick
-        ? quick.kind === 'expense' &&
-          isBaseCurrency(wallets.current.find((w) => w.id === quick.walletId) ?? {})
-        : !compact),
+  }
+  const spending = $derived(
+    entries.filter(
+      (q) =>
+        q.kind === 'expense' &&
+        isBaseCurrency(wallets.current.find((w) => w.id === q.walletId) ?? {}),
+    ),
   );
-  const hasInfo = $derived(!compact || !!quick || (left !== null && left <= 3));
+  const showEffect = $derived(effect && (entries.length ? spending.length > 0 : !compact));
+  const hasInfo = $derived(!compact || entries.length > 0 || (left !== null && left <= 3));
   let input: HTMLInputElement;
-  const OTHER = { expense: 'income', income: 'expense' } as const;
+  const other = (kind: string) => (kind === 'income' ? 'expense' : 'income');
   const KIND_LABEL = {
     expense: _('Pengeluaran'),
     income: _('Pemasukan'),
@@ -85,7 +96,11 @@
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (!quick) {
+    if (unread.length) {
+      error = _('Belum ada yang disimpan. Tulis nominal untuk "{0}".', unread[0]!.text);
+      return;
+    }
+    if (entries.length === 0) {
       error = _('Tulis nominalnya, mis. "bensin 20rb bca".');
       return;
     }
@@ -94,37 +109,36 @@
       error = limitMessage('quickText') + _(' Tetap bisa mencatat lewat tombol Catat.');
       return;
     }
+    if (left !== null && left < entries.length) {
+      error = _(
+        'Ada {0} catatan, sisa catat cepat hari ini {1}. Belum ada yang disimpan.',
+        entries.length,
+        left,
+      );
+      return;
+    }
     try {
       // repo (dan skema Zod-nya) dimuat saat menyimpan, tidak ikut JS awal Beranda. Seed ditunggu
       // dulu: saat aplikasi baru dibuka, dompet bawaan bisa belum dibuat (seed juga lazy).
-      const { addTransaction, ensureSeed } = await import('#lib/repo');
+      const { addTransactions, ensureSeed } = await import('#lib/repo');
       await ensureSeed();
       // Daftar dompet (live query) bisa belum termuat: ambil langsung.
-      const walletId =
-        quick.walletId ||
-        (await db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'))[0]
-          ?.id ||
-        '';
+      const usable = await db.wallets
+        .filter((w) => w.deletedAt === null && !w.archived)
+        .sortBy('sortOrder');
+      const drafts = entries.map((q) => ({ ...q, walletId: q.walletId || (usable[0]?.id ?? '') }));
       // Teks "20rb" bermakna Rupiah; dompet mata uang lain dicatat lewat formulir.
-      const w = await db.wallets.get(walletId);
-      if (w && w.currency !== 'IDR') {
+      if (drafts.some((d) => usable.find((w) => w.id === d.walletId)?.currency !== 'IDR')) {
         error = _(
           'Catat cepat hanya untuk dompet Rupiah. Pakai formulir untuk dompet mata uang lain.',
         );
         return;
       }
-      await addTransaction({
-        kind: quick.kind,
-        amount: quick.amount,
-        walletId,
-        toWalletId: quick.toWalletId,
-        categoryId: quick.categoryId,
-        note: quick.note,
-      });
-      countQuickText();
+      await addTransactions(drafts);
+      countQuickText(Date.now(), drafts.length);
       left = quickTextLeft();
       text = '';
-      forced = null;
+      forced = [];
       error = '';
       // Tutup keyboard HP agar jatah dan daftar yang baru langsung terlihat.
       if (compact) input.blur();
@@ -152,53 +166,73 @@
         {autofocus}
         bind:value={text}
         oninput={() => {
-          if (!text.trim()) forced = null;
+          error = '';
+          if (!text.trim()) forced = [];
         }}
       />
       <VoiceButton ontext={(t) => (text = t)} onerror={(m) => (error = m)} />
     </div>
     <button class={['btn btn-primary', { 'min-h-12': compact }]}>{_('Catat')}</button>
   </div>
-  <p class={['text-xs text-muted', hasInfo ? 'min-h-5' : '-mt-2']} aria-live="polite">
-    {#if quick}
-      {#if quick.kind === 'transfer'}
-        <span class="font-semibold text-fg">{KIND_LABEL.transfer}</span>
-      {:else}
-        <!-- pointerdown dicegah agar keyboard HP tidak tertutup saat jenisnya diganti. -->
-        <button
-          type="button"
-          class="-my-3 inline-flex min-h-11 items-center gap-1 font-semibold underline decoration-dotted underline-offset-4 {quick.kind ===
-          'income'
-            ? 'text-income'
-            : 'text-expense'}"
-          aria-label={_(
-            '{0}. Ketuk untuk mengubah ke {1}',
-            KIND_LABEL[quick.kind],
-            KIND_LABEL[OTHER[quick.kind]],
-          )}
-          onpointerdown={(e) => e.preventDefault()}
-          onclick={() => (forced = quick.kind === 'income' ? 'expense' : 'income')}
-        >
-          {KIND_LABEL[quick.kind]}
-          <Icon svg={icons.repeat} size={13} />
-        </button>
-      {/if}
-      <span class="num font-semibold text-fg">{formatRupiah(quick.amount)}</span>
-      {#if quick.kind === 'transfer'}
-        · {walletName.get(quick.walletId)} → {walletName.get(quick.toWalletId ?? '')}
-      {:else}
-        · {quick.categoryId ? catName.get(quick.categoryId) : _('Tanpa kategori')} · {walletName.get(
-          quick.walletId,
-        )}
-      {/if}
-      {quick.note ? `· "${quick.note}"` : ''}
+  <div class={['text-xs text-muted', hasInfo ? 'min-h-5' : '-mt-2']} aria-live="polite">
+    {#if parts.length > 1}
+      <ul>
+        {#each parts as part, i (i)}
+          <li class="flex min-h-11 items-center">
+            {#if part.entry}
+              <p>{@render preview(part.entry, i)}</p>
+            {:else}
+              <p>{_('"{0}" belum ada nominalnya', part.text)}</p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else if entries[0]}
+      <p>{@render preview(entries[0], 0)}</p>
     {:else if !compact}
-      {_('Contoh: "gaji 5jt", "tf 100rb bca ke tunai"')}
+      <p>{_('Contoh: "gaji 5jt", "kopi 20rb, parkir 2rb"')}</p>
     {/if}
     {#if left !== null && left <= 3}
-      <span class="block">{_('Sisa catat cepat hari ini: {0} (paket gratis)', left)}</span>
+      <p>{_('Sisa catat cepat hari ini: {0} (paket gratis)', left)}</p>
     {/if}
-  </p>
+  </div>
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
-  {#if showEffect}<AllowanceEffect amount={quick?.amount ?? null} class="rounded-xl" />{/if}
+  {#if showEffect}<AllowanceEffect
+      amount={spending.reduce((sum, q) => sum + q.amount, 0) || null}
+      class="rounded-xl"
+    />{/if}
 </form>
+
+{#snippet preview(quick: Entry, i: number)}
+  {#if quick.kind === 'transfer'}
+    <span class="font-semibold text-fg">{KIND_LABEL.transfer}</span>
+  {:else}
+    <!-- pointerdown dicegah agar keyboard HP tidak tertutup saat jenisnya diganti. -->
+    <button
+      type="button"
+      class="-my-3 inline-flex min-h-11 items-center gap-1 font-semibold underline decoration-dotted underline-offset-4 {quick.kind ===
+      'income'
+        ? 'text-income'
+        : 'text-expense'}"
+      aria-label={_(
+        '{0}. Ketuk untuk mengubah ke {1}',
+        KIND_LABEL[quick.kind],
+        KIND_LABEL[other(quick.kind)],
+      )}
+      onpointerdown={(e) => e.preventDefault()}
+      onclick={() => (forced[i] = other(quick.kind))}
+    >
+      {KIND_LABEL[quick.kind]}
+      <Icon svg={icons.repeat} size={13} />
+    </button>
+  {/if}
+  <span class="num font-semibold text-fg">{formatRupiah(quick.amount)}</span>
+  {#if quick.kind === 'transfer'}
+    · {walletName.get(quick.walletId)} → {walletName.get(quick.toWalletId ?? '')}
+  {:else}
+    · {quick.categoryId ? catName.get(quick.categoryId) : _('Tanpa kategori')} · {walletName.get(
+      quick.walletId,
+    )}
+  {/if}
+  {quick.note ? `· "${quick.note}"` : ''}
+{/snippet}
