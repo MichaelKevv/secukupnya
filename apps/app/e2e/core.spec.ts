@@ -271,6 +271,8 @@ test('foto struk: dilampirkan saat mencatat, terlihat lagi saat diubah', async (
   await sheet.locator('input[type=file]').setInputFiles('static/icon-192.png');
   await expect(sheet.getByText('Foto hanya tersimpan di perangkat ini.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Simpan' }).click();
+  // Lembar tertutup = transaksi dan fotonya sudah tertulis; memuat halaman sebelum itu membatalkannya.
+  await expect(sheet).toBeHidden();
   await page.goto('/history');
   await page
     .getByRole('button', { name: /45\.000/ })
@@ -305,7 +307,8 @@ test('utang piutang mengubah saldo dompet, tanpa dihitung sebagai pemasukan', as
   await page.getByRole('button', { name: 'Bayar', exact: true }).click();
   await page.getByLabel('Nominal pembayaran').fill('50000');
   await page.getByRole('button', { name: 'Simpan' }).click();
-  await expect(page.getByRole('article')).toContainText('dari Rp 150.000');
+  // Sisanya, bukan "dari Rp 150.000" yang sudah tampil sebelum pembayaran tersimpan.
+  await expect(page.getByRole('article')).toContainText('Rp 100.000');
   await total('Rp 100.000');
 
   // Terlihat di Riwayat, dan ringkasan pemasukan tetap nol.
