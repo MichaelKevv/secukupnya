@@ -125,6 +125,16 @@ const KEYWORDS: Record<string, string[]> = {
     'breakfast',
     'dinner',
     'restaurant',
+    'makanan',
+    'minuman',
+    'kuliner',
+    'restoran',
+    'roti',
+    'sate',
+    'soto',
+    'martabak',
+    'meals',
+    'drinks',
   ],
   transport: [
     'bensin',
@@ -148,6 +158,11 @@ const KEYWORDS: Record<string, string[]> = {
     'toll',
     'taxi',
     'train',
+    'transportasi',
+    'transportation',
+    'kendaraan',
+    'bbm',
+    'spbu',
   ],
   belanja: [
     'belanja',
@@ -162,6 +177,12 @@ const KEYWORDS: Record<string, string[]> = {
     'groceries',
     'buy',
     'clothes',
+    'toko',
+    'supermarket',
+    'minimarket',
+    'pakaian',
+    'fashion',
+    'elektronik',
   ],
   tagihan: [
     'listrik',
@@ -178,6 +199,10 @@ const KEYWORDS: Record<string, string[]> = {
     'bill',
     'bills',
     'installment',
+    'asuransi',
+    'pinjaman',
+    'pajak',
+    'insurance',
   ],
   'pulsa & internet': [
     'pulsa',
@@ -188,6 +213,9 @@ const KEYWORDS: Record<string, string[]> = {
     'kuota',
     'phone credit',
     'data plan',
+    'telkomsel',
+    'telekomunikasi',
+    'komunikasi',
   ],
   kesehatan: [
     'obat',
@@ -199,6 +227,9 @@ const KEYWORDS: Record<string, string[]> = {
     'doctor',
     'pharmacy',
     'clinic',
+    'rumah sakit',
+    'hospital',
+    'health',
   ],
   hiburan: [
     'nonton',
@@ -210,6 +241,7 @@ const KEYWORDS: Record<string, string[]> = {
     'movie',
     'cinema',
     'concert',
+    'entertainment',
   ],
   pendidikan: [
     'sekolah',
@@ -222,12 +254,16 @@ const KEYWORDS: Record<string, string[]> = {
     'book',
     'books',
     'course',
+    'education',
   ],
   'zakat & donasi': ['zakat', 'infaq', 'sedekah', 'donasi', 'amal', 'donation', 'charity'],
   gaji: ['gaji', 'salary', 'paycheck'],
   bonus: ['bonus', 'thr'],
   usaha: ['jualan', 'omzet', 'usaha'],
 };
+
+/** Kata umum: hanya dipakai bila tidak ada yang lebih khusus ("beli obat" = Kesehatan). */
+const WEAK = new Set(['beli', 'buy', 'toko', 'belanja', 'shopping']);
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}.,&]/gu, '');
 const words = (s: string) => s.trim().split(/\s+/).map(norm).filter(Boolean);
@@ -365,12 +401,14 @@ export function parseQuickEntry(
         }
       }
       // 2) kamus kata kunci untuk kategori bawaan
-      for (const c of pool) {
-        const kws = KEYWORDS[c.name.toLowerCase()] ?? [];
-        if (kws.some((kw) => findSeq(tokens, used, words(kw)) >= 0)) {
-          kind = k;
-          categoryId = c.id;
-          break outer;
+      for (const weak of [false, true]) {
+        for (const c of pool) {
+          const kws = KEYWORDS[c.name.toLowerCase()] ?? [];
+          if (kws.some((w) => WEAK.has(w) === weak && findSeq(tokens, used, words(w)) >= 0)) {
+            kind = k;
+            categoryId = c.id;
+            break outer;
+          }
         }
       }
     }

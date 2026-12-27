@@ -34,6 +34,11 @@ describe('parseQuickEntry', () => {
     });
   });
 
+  it('kata umum "beli" kalah dari kata yang lebih khusus', () => {
+    expect(parse('beli bensin 20rb')?.categoryId).toBe('c-trans');
+    expect(parse('beli kado 50rb')?.categoryId).toBe('c-belanja');
+  });
+
   it('urutan bebas dan huruf besar/kecil tidak berpengaruh', () => {
     const r = parse('BCA Parkir 2.000');
     expect(r).toMatchObject({

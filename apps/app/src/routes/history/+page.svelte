@@ -48,7 +48,11 @@
 
   const now = Date.now();
   const sd = $derived(settings.startDay);
-  let month = $state(periodOf(now, settings.startDay));
+  // Dari Ringkasan 12 bulan: /history?month=2026-03
+  const asked = new URLSearchParams(location.search).get('month') ?? '';
+  let month = $state(
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : periodOf(now, settings.startDay),
+  );
   let filter = $state<FeedFilter>('all');
 
   const FILTERS: { value: FeedFilter; label: string }[] = [

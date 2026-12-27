@@ -26,6 +26,7 @@ export * from './calc';
 export * from './amountinput';
 export * from './calendar';
 export * from './categories';
+export * from './yearreport';
 export * from './glance';
 export * from './learn';
 export * from './spoken';

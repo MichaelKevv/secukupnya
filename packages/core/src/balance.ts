@@ -41,7 +41,11 @@ export interface MonthSummary {
  * Total pemasukan/pengeluaran sebuah bulan. Transfer TIDAK dihitung (agar laporan tidak berlipat).
  * Hanya mata uang dasar (Rupiah): dompet mata uang lain tidak dikonversi atau dijumlahkan.
  */
-export function monthSummary(txs: readonly Tx[], month: string, startDay = 1): MonthSummary {
+export function monthSummary(
+  txs: readonly Omit<Tx, 'walletId' | 'toWalletId'>[],
+  month: string,
+  startDay = 1,
+): MonthSummary {
   const { start, end } = periodRange(month, startDay);
   let income = 0;
   let expense = 0;
