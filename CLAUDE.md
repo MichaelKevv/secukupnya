@@ -229,7 +229,7 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 
 Isi, syarat selesai, dan gambar contoh tiap fitur ada di [PRD.md](PRD.md); jangan disalin ke sini.
 
-- **v0.6:** tinggal bagikan tangkapan layar (menunggu contoh asli dari pemilik); sisanya sudah jadi.
+- **v0.6:** selesai kecuali bagikan tangkapan layar, ditunda sampai pemilik mengirim contoh asli.
 - **Sesudahnya:** Play Store, lalu v0.7 dompet bersama.
 
 ## Monetisasi (disetujui pemilik: freemium)
