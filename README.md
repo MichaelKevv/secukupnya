@@ -51,10 +51,10 @@ belanja: _hari ini masih boleh keluar berapa?_
 
 | Kelompok  | Isi                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------- |
-| Mencatat  | Keypad kalkulator, catat lewat teks atau suara, foto struk, transfer, dompet mata uang asing |
+| Mencatat  | Keypad kalkulator, catat lewat teks atau suara, foto struk, transfer dengan biaya admin, dompet mata uang asing |
 | Rencana   | Anggaran total dan per kategori, tagihan, transaksi berulang, tujuan tabungan               |
 | Melihat   | Daftar dan kalender, pencarian di semua bulan, perbandingan bulan, laporan 12 bulan, kategori dan subkategori |
-| Android\* | Widget jatah harian, pengingat tagihan, baca total dari struk, kunci sidik jari              |
+| Android\* | Widget jatah harian, pengingat tagihan dan mencatat, baca total dari struk, kunci sidik jari              |
 | Orang lain | Utang piutang per orang, bagi tagihan rata atau berbobot                                   |
 | Akun      | Masuk dengan Google, sinkronisasi otomatis HP dan web, hapus akun beserta datanya di server |
 | Lainnya   | Kunci PIN, mode gelap, bahasa Indonesia dan Inggris                                         |

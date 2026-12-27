@@ -158,6 +158,9 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 - **Pemberitahuan versi baru** (`lib/updates.ts`, `UpdateNotice.svelte`): APK di luar Play Store menanyakan rilis terbaru ke GitHub paling sering sekali sehari. iPhone di Safari mendapat petunjuk memasang ke layar utama (`InstallHint.svelte`), karena Safari bisa menghapus data situs yang lama tidak dibuka.
 - **Laporan 12 bulan** (`core/yearreport.ts`, `YearReport.svelte`, dimuat lazy di `/reports`): angkanya dari `monthSummary`/`categoryBreakdown` agar sama dengan laporan bulanan. Bulan sebelum catatan pertama berstatus `none` (bukan nol), bulan berjalan tidak ikut rata-rata, dan rata-rata butuh minimal dua bulan selesai. `/history?month=YYYY-MM` membuka bulan tertentu.
 - **Kotak masuk auto-catat** (`/inbox`, `lib/inbox.ts`, tabel Dexie `inbox` versi 6): notifikasi yang dompet atau arahnya belum jelas (`readNotification` → `kind: null`) menunggu jawaban; tidak ikut sync/cadangan, dibuang setelah 30 hari, dikosongkan `wipeLocalData`. `acceptInbox` mencatat dan menghapus barisnya dalam satu transaksi Dexie. Dompet pilihan per sumber dan "Selalu tanya dulu" ada di `meta` (`captureWallets`, `captureAsk`), diubah di Profil (`CaptureRules.svelte`). Nama kategori dari BCA ("Makanan") dicocokkan lewat kamus `quick.ts`; kata umum ("beli", "toko") di `WEAK` hanya dipakai bila tidak ada yang lebih khusus.
+- **Biaya admin transfer** (`addTransfer` di `lib/repo.ts`): baris pengeluaran terpisah "Biaya admin transfer", ditulis dalam satu transaksi Dexie dengan transfernya. Jangan menambah kolom biaya di baris transfer: semua penghitung saldo dan laporan harus ikut berubah. Menghapus transfer tidak menghapus biayanya.
+- **Beberapa catatan dalam satu kalimat** (`parseQuickEntries` di `core/quick.ts`): dipisah koma (diikuti spasi/huruf) atau titik koma, disimpan `addTransactions` semuanya atau tidak sama sekali, kuota dihitung per transaksi. Nominal di bawah Rp 100 dalam daftar dianggap jumlah barang; bila hanya bagian terakhir bernominal, itu satu catatan.
+- **Pengingat mencatat harian** (`dailyReminders` di `core/glance.ts`, `DailyReminder.svelte` di Profil): mati bawaan, jam mengikuti zona waktu HP, dijadwalkan 14 hari ke depan dan disusun ulang tiap data berubah. Id berakhiran 2 (tagihan 0/1), saluran Android sendiri (`mencatat`), `extra.action` menentukan layar yang dibuka saat diketuk.
 - **Subkategori** (`core/categories.ts`, `Category.parentId`): satu tingkat, jenis sama dengan induknya. Laporan menggabungkan ke induk dengan rinciannya; anggaran induk mencakup belanja subkategori. Pilihan kategori di formulir memakai `CategoryOptions.svelte`.
 - **E2E (Playwright)**: `apps/app/e2e`, jalankan `pnpm --filter @tl/app e2e` setelah `pnpm build` (server statis `e2e/serve.mjs` menyajikan `build/`, BUKAN `vite preview` yang tak punya index.html). Lokal memakai Chrome terpasang; CI memakai Chromium (`E2E_CHANNEL=chromium`). Mencakup catat, persisten, **offline dengan service worker**, ekspor CSV, kunci PIN; HP (Pixel 7) dan desktop. Uji satu kali pernah gagal karena timeout visibilitas saat mesin sibuk (lulus saat diulang).
 - Skema fitur lanjutan dipisah ke `packages/shared/src/schemas-extra.ts` + `sideEffects: false` agar tidak ikut JS awal rute lain; `runDueRecurring`, auto-catat, ekspor, PIN dimuat lazy.
@@ -226,13 +229,8 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 
 Isi, syarat selesai, dan gambar contoh tiap fitur ada di [PRD.md](PRD.md); jangan disalin ke sini.
 
-- **v0.6:** laporan 12 bulan dan kotak masuk auto-catat sudah jadi; belum: biaya admin transfer, beberapa transaksi dalam satu kalimat, pengingat mencatat harian, bagikan tangkapan layar.
+- **v0.6:** tinggal bagikan tangkapan layar (menunggu contoh asli dari pemilik); sisanya sudah jadi.
 - **Sesudahnya:** Play Store, lalu v0.7 dompet bersama.
-
-Catatan teknis v0.6:
-
-- Biaya admin = baris pengeluaran terpisah, ditulis dalam satu transaksi Dexie dengan transfernya. Jangan menambah kolom biaya di baris transfer: semua penghitung saldo dan laporan harus ikut berubah.
-- Pengingat harian memakai `@capacitor/local-notifications` dengan `isExactNotification: false`, sama seperti pengingat tagihan.
 
 ## Monetisasi (disetujui pemilik: freemium)
 

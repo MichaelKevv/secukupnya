@@ -3,7 +3,7 @@
 Dokumen ini menjawab **apa yang dibuat, untuk siapa, dan kapan dianggap selesai**. Cara membuatnya ada di
 [CLAUDE.md](CLAUDE.md); ringkasan aturan untuk agen AI ada di [AGENTS.md](AGENTS.md).
 
-Status per 27 Des 2026: v0.5.4 sudah dirilis (web dan APK), v0.6 sedang dikerjakan (F1 dan F2 selesai di kode).
+Status per 27 Des 2026: v0.6.0 sudah dirilis (web dan APK, berisi F1 dan F2). F4, F5, dan F6 selesai di kode; F3 menunggu contoh tangkapan layar.
 
 ## 1. Masalah
 
