@@ -1,5 +1,7 @@
 # CLAUDE.md — Secukupnya
 
+Dokumen lain: [PRD.md](PRD.md) (apa yang dibuat dan syarat selesai), [AGENTS.md](AGENTS.md) (ringkasan aturan untuk agen AI lain; perbarui bila aturan di sini berubah).
+
 **Secukupnya** adalah aplikasi pencatat keuangan pribadi untuk **Android + Web** dari satu basis kode UI. Target pasar: pengguna Indonesia, termasuk HP Android kelas bawah dan koneksi lambat. Referensi kategori: aplikasi "Catat Pengeluaran" (`id.catatpengeluaran`) dan sejenisnya (Money Manager, Money Lover, Dompetku, Finku, Buku Kas).
 
 > **Status repo: scaffolding selesai (belum rilis).** Struktur, perintah, dan tes di bawah sudah nyata dan diverifikasi. Lihat "Status implementasi" untuk yang sudah/belum dibuat. Nama produk ada di `packages/shared/src/brand.ts` (manifest PWA membacanya langsung) dan ditulis ulang di `apps/app/capacitor.config.ts` serta `strings.xml` Android; `brand.test.ts` menjaga ketiganya sama. Pengenal teknis sengaja tetap memakai nama lama `keuangan` (applicationId, skema deep link, basis data Dexie, penanda cadangan JSON, D1, Worker, subdomain): mengubahnya memutus pembaruan aplikasi atau data pengguna. Pemilik bisnis: TrilinedLabs.
@@ -220,18 +222,24 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 
 ## Roadmap
 
-1. **MVP** — dompet, kategori, transaksi (pemasukan/pengeluaran/transfer), keypad cepat, laporan bulanan, anggaran, ekspor CSV, penyimpanan lokal, PWA.
-2. **Sync & akun** — login, sync multi-perangkat, backup/restore, kunci biometrik.
-3. **Android native** — Capacitor, widget input cepat, notifikasi pengingat, transaksi berulang.
-4. **Auto-catat** — parser notifikasi bank/e-wallet (Notification Listener), aturan kategori otomatis.
-5. **Lanjutan** — hutang-piutang, split bill, target tabungan, scan struk, dompet bersama keluarga, impor dari aplikasi lain, multi-mata uang, E2E encryption.
+Isi, syarat selesai, dan gambar contoh tiap fitur ada di [PRD.md](PRD.md); jangan disalin ke sini.
+
+- **v0.6 (sedang dirancang, belum ada kodenya):** laporan 12 bulan, kotak masuk auto-catat, biaya admin transfer, beberapa transaksi dalam satu kalimat, pengingat mencatat harian, bagikan tangkapan layar.
+- **Sesudahnya:** Play Store, lalu v0.7 dompet bersama.
+
+Catatan teknis v0.6:
+
+- Kotak masuk = tabel Dexie baru (`version(6)`), hanya di perangkat: jangan didaftarkan ke middleware `outbox` atau cadangan JSON. Hari ini `capture()` di `lib/native.ts` menghapus antrean native juga untuk notifikasi tanpa dompet yang cocok, jadi simpan ke kotak masuk SEBELUM `done()`.
+- Biaya admin = baris pengeluaran terpisah, ditulis dalam satu transaksi Dexie dengan transfernya. Jangan menambah kolom biaya di baris transfer: semua penghitung saldo dan laporan harus ikut berubah.
+- Laporan 12 bulan memakai `monthSummary`/`categoryBreakdown` yang sudah ada agar angkanya sama dengan laporan bulanan.
+- Pengingat harian memakai `@capacitor/local-notifications` dengan `isExactNotification: false`, sama seperti pengingat tagihan.
 
 ## Monetisasi (disetujui pemilik: freemium)
 
 Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 
 - **Gratis**: catat tanpa batas, beberapa dompet, anggaran dasar, laporan bulanan, ekspor CSV.
-- **Premium**: sync multi-perangkat, auto-catat notifikasi, scan struk, dompet keluarga, hutang-piutang, laporan lanjutan/ekspor PDF-XLSX, dompet & anggaran tanpa batas.
+- **Premium**: sync multi-perangkat, scan struk, dompet keluarga, hutang-piutang, laporan lanjutan/ekspor PDF-XLSX, dompet & anggaran tanpa batas. Auto-catat gratis selama percobaan.
 - Harga awal (hipotesis untuk diuji): Rp 15–25 rb/bulan, Rp 99–149 rb/tahun, lifetime Rp 199–299 rb, uji coba 14 hari.
 - Android via Google Play Billing (wajib untuk langganan digital); web via Midtrans/Xendit.
 - Tidak menjual data pengguna; tidak ada afiliasi produk investasi/pinjaman.
@@ -260,6 +268,7 @@ Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 - Hosting: Cloudflare (Workers + aset statis + D1).
 - **Batas paket gratis (22 Des 2026):** 3 dompet aktif, 3 anggaran, 3 tagihan, 2 tujuan tabungan, dan kuota catat cepat lewat teks (10 per hari). Premium membuka semua batas itu. **Tidak ada fitur yang wajib login**; belum login = paket gratis. Data yang sudah ada tidak pernah dikunci/dihapus saat langganan berakhir, hanya menambah baru di atas batas yang ditolak.
 - **Multi-mata uang:** dompet non-IDR ditampilkan terpisah, tidak pernah dikonversi atau dijumlahkan ke total Rupiah (tanpa kurs).
+- **Laporan 12 bulan gratis; auto-catat gratis selama percobaan** (27 Des 2026).
 - **Cadangan D1 terjadwal ke R2:** ditunda; cukup Time Travel D1.
 
 ## Distribusi Android (hemat biaya)
@@ -271,4 +280,4 @@ Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 ## Pertanyaan terbuka (putuskan lalu hapus dari sini)
 
 - Merek "Secukupnya" belum dicek di PDKI dan App Store, dan handle sosial belum diamankan.
-- Auto-catat notifikasi: premium atau gratis (usulan: premium dengan uji coba 14 hari)?
+- Auto-catat notifikasi setelah terbukti: tetap gratis atau Premium?
