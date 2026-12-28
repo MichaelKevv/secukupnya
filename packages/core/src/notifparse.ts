@@ -3,7 +3,7 @@
  * server). Prinsip: lebih baik melewatkan notifikasi daripada mencatat data yang salah. Bila arah
  * (masuk/keluar) atau nominal tidak jelas, hasilnya null dan pengguna mencatat manual.
  *
- * Pola myBCA (pengeluaran), OVO, DANA, GoPay, ShopeePay, dan BRI diuji dengan contoh notifikasi asli
+ * Pola myBCA, OVO, DANA, GoPay, ShopeePay, dan BRI diuji dengan contoh notifikasi asli
  * (lihat notifparse.test.ts); BCA mobile dan Mandiri masih dari format umum yang diketahui. Format bisa
  * berubah: tambahkan contoh nyata ke tesnya.
  */
@@ -29,7 +29,8 @@ export interface ParsedNotification {
   topUp: boolean;
   /**
    * "Catatan Finansial" myBCA: ringkasan transaksi yang mungkin juga diberitahukan sendiri oleh aplikasi
-   * lain, jadi pembandingnya cukup dompet, arah, dan nominal. `counterparty` berisi kategori dari BCA.
+   * lain, jadi pembandingnya cukup dompet, arah, dan nominal. `counterparty` berisi kategori dari
+   * BCA, didahului nama pihak lawan bila disebut ("**DI ****NTO, Transfer Rekening").
    */
   summary: boolean;
   /** Kunci dedupe: notifikasi yang sama sering muncul dua kali. */
@@ -81,9 +82,12 @@ const NOT_MOVED =
   /\b(tagihan|jatuh tempo|dapatkan|menangkan|hadiah|bonus|gratis|hemat|mulai dari|minimal|maksimal|limit|biaya|ayo|yuk|segera|menunggu|belum|akan)\b/;
 const IGNORE = ['otp', 'kode verifikasi', 'kode rahasia', 'promo', 'voucher', 'diskon', 'cashback'];
 
-/** Kalimat ringkasan myBCA; arahnya tertulis jelas, jadi nama kategorinya tidak ikut ditebak. */
+/**
+ * Kalimat ringkasan myBCA; arahnya tertulis jelas, jadi nama kategorinya tidak ikut ditebak. Pihak lawan
+ * bisa disebut di antaranya: "sebesar IDR 25,000.00 dari **DI ****NTO di kategori Transfer Rekening".
+ */
 const SUMMARY =
-  /\b(pengeluaran|pemasukan) sebesar (?:rp|idr)[\s\d.,]+ (?:di|dari|pada) kategori ([^.\n]{1,60})/i;
+  /\b(pengeluaran|pemasukan) sebesar (?:rp|idr)[\s\d.,]+ (?:(?:dari|ke|kepada|di|pada|untuk) (.{1,60}?) )?(?:di|dari|pada) kategori ([^.\n]{1,60})/i;
 
 /**
  * "Rp1.250.000", "Rp 1.250.000,00", dan gaya Inggris "IDR 1,250,000.00" -> integer rupiah; null bila
@@ -134,7 +138,7 @@ export function readNotification(
     const amount = extractAmount(note[0]);
     if (amount === null) return null;
     const kind = note[1]!.toLowerCase() === 'pemasukan' ? 'income' : 'expense';
-    const counterparty = note[2]!.trim();
+    const counterparty = [note[2], note[3]!.trim()].filter(Boolean).join(', ');
     const fingerprint = `${source}|${kind}|${amount}|${counterparty.toLowerCase()}`;
     return { kind, amount, source, counterparty, topUp: false, summary: true, fingerprint };
   }

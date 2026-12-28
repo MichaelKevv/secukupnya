@@ -139,6 +139,31 @@ describe('Catatan Finansial myBCA', () => {
     });
   });
 
+  it('pemasukan dengan nama pengirim: tercatat, dan kategori pilihan pengguna diingat', async () => {
+    const w = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const masuk = (postedAt: number) =>
+      ringkas({
+        text: 'Pemasukan sebesar IDR 25,000.00 dari **DI ****NTO di kategori Transfer Rekening.',
+        postedAt,
+      });
+    expect(await processNotifications([masuk(T0)])).toMatchObject({ recorded: 1, waiting: 0 });
+    const [first] = await db.transactions.toArray();
+    expect(first).toMatchObject({
+      kind: 'income',
+      amount: 25_000,
+      walletId: w.id,
+      note: '**DI ****NTO, Transfer Rekening (otomatis)',
+    });
+    const usaha = (await db.categories.toArray()).find((c) => c.name === 'Usaha')!;
+    await db.transactions.update(first!.id, { categoryId: usaha.id });
+    await processNotifications([masuk(T0 + 3_600_000)]);
+    const [next] = await db.transactions
+      .where('occurredAt')
+      .equals(T0 + 3_600_000)
+      .toArray();
+    expect(next!.categoryId).toBe(usaha.id);
+  });
+
   it('kategori dari BCA dicocokkan ke kategori kita', async () => {
     await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
     const names = new Map((await db.categories.toArray()).map((c) => [c.id, c.name]));

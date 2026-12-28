@@ -165,6 +165,19 @@ describe('Catatan Finansial myBCA (turunan dari satu contoh asli)', () => {
       amount: 1_500_000,
     });
   });
+  it('pemasukan yang menyebut pengirim di tengah kalimat (format asli, nama disamarkan)', () => {
+    expect(
+      read('Pemasukan sebesar IDR 25,000.00 dari **DI ****NTO di kategori Transfer Rekening.'),
+    ).toMatchObject({
+      kind: 'income',
+      amount: 25_000,
+      counterparty: '**DI ****NTO, Transfer Rekening',
+      summary: true,
+    });
+    expect(
+      read('Pengeluaran sebesar IDR 1,250,000.00 ke PT. MAJU di kategori Belanja.'),
+    ).toMatchObject({ kind: 'expense', amount: 1_250_000, counterparty: 'PT. MAJU, Belanja' });
+  });
   it('rekap tanpa kategori bukan transaksi', () => {
     expect(read('Total pengeluaran bulan ini IDR 2,000,000.00')).toBeNull();
   });
