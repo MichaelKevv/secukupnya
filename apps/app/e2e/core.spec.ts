@@ -380,3 +380,32 @@ test('ubah saldo dompet: selisihnya dicatat, atau dibetulkan saja', async ({ pag
     'Rp 40.000',
   );
 });
+
+test('Kotak masuk yang lewat 30 hari dibuang saat aplikasi dibuka', async ({ page }) => {
+  await quickAdd(page, 'kopi 20rb'); // basis data sudah dibuat
+  const ids = (put: number[]) =>
+    page.evaluate(
+      (days) =>
+        new Promise<string[]>((done, fail) => {
+          const open = indexedDB.open('keuangan');
+          open.onerror = () => fail(open.error);
+          open.onsuccess = () => {
+            const tx = open.result.transaction('inbox', 'readwrite');
+            const store = tx.objectStore('inbox');
+            for (const d of days) {
+              store.put({
+                id: `${d} hari`, source: 'DANA', text: 'contoh', amount: 1_000, counterparty: '',
+                topUp: false, kind: null, walletId: null, toWalletId: null,
+                postedAt: Date.now() - d * 86_400_000,
+              }); // prettier-ignore
+            }
+            const keys = store.getAllKeys();
+            tx.oncomplete = () => (open.result.close(), done(keys.result as string[]));
+          };
+        }),
+      put,
+    );
+  expect(await ids([31, 29])).toHaveLength(2);
+  await page.goto('/wallets'); // bukan halaman Kotak masuk
+  await expect.poll(() => ids([])).toEqual(['29 hari']);
+});

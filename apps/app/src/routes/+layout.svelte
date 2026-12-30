@@ -101,11 +101,21 @@
     };
     loadSidebar();
     wide.addEventListener('change', loadSidebar);
+    // Kotak masuk yang lewat 30 hari dibuang setiap aplikasi dibuka atau kembali ke depan.
+    const dropStale = () =>
+      import('#lib/inbox')
+        .then((m) => m.dropStale())
+        .catch((e) => console.error('Kotak masuk gagal dibersihkan', (e as Error).name));
+    void dropStale();
     // Kunci ulang bila aplikasi disembunyikan lebih dari 30 detik.
     let hiddenAt = 0;
     const onVisibility = () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > 30_000 && hasLock()) locked = true;
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      void dropStale();
+      if (hiddenAt && Date.now() - hiddenAt > 30_000 && hasLock()) locked = true;
     };
     document.addEventListener('visibilitychange', onVisibility);
     // Sinkronisasi otomatis; tanpa login hanya membaca sesi lalu diam.
