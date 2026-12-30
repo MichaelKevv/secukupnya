@@ -173,5 +173,5 @@ export async function deleteAccount(o: Opts = {}): Promise<void> {
     headers: { authorization: `Bearer ${session.token}` },
   });
   if (!res.ok) throw new Error(_('Gagal menghapus akun. Periksa koneksi lalu coba lagi.'));
-  await clearSession(o);
+  await clearSession(o).catch(() => {}); // akunnya sudah terhapus, jadi token yang tersisa tidak berlaku
 }

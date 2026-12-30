@@ -166,7 +166,7 @@ async function run(): Promise<boolean> {
 }
 
 async function expire(): Promise<void> {
-  await clearSession();
+  await clearSession().catch(() => {}); // server sudah menolaknya; tetap minta masuk lagi
   forget();
   remember(true);
   account.problem = 'expired';
@@ -194,11 +194,12 @@ export async function signOut(): Promise<void> {
  * - `cancelled`: pengguna membatalkan, atau penghapusan lain sedang berjalan.
  * - `capture`: notifikasi di antrean gagal dicatat. `unsent`: ada catatan yang belum terkirim.
  * - `kept`: gagal menghapus. Pada ketiganya pengguna masih masuk dan semua catatan utuh.
- * - `signedin`: data terhapus, tetapi sesinya gagal dihapus, jadi catatan akan tersinkron kembali.
+ * - `expired`: sesi ternyata berakhir saat sync; semua catatan utuh, tetapi harus masuk lagi dulu.
+ * - `signedin`: data terhapus, tetapi sesinya gagal dihapus, jadi catatan bisa tersinkron kembali.
  * - `partial`: sudah keluar dan catatan terhapus, tetapi langkah sesudahnya gagal.
  */
 export type WipeResult =
-  'done' | 'cancelled' | 'capture' | 'unsent' | 'kept' | 'signedin' | 'partial';
+  'done' | 'cancelled' | 'capture' | 'unsent' | 'expired' | 'kept' | 'signedin' | 'partial';
 
 /**
  * Keluar lalu hapus data dari perangkat ini. Tidak ada catatan yang boleh hilang: antrean notifikasi
@@ -215,7 +216,9 @@ export async function signOutAndWipe(ask: () => boolean): Promise<WipeResult> {
       return failed('capture', e);
     }
     await running; // sync yang sudah berjalan bisa melewatkan hasil auto-catat barusan
-    if (!(await syncNow()) || (await db.outbox.count()) > 0) return 'unsent';
+    const synced = await syncNow();
+    if (!account.session) return 'expired';
+    if (!synced || (await db.outbox.count()) > 0) return 'unsent';
     if (!ask()) return 'cancelled';
     account.wiping = 'deleting';
     frozen = true;
@@ -238,7 +241,9 @@ async function wipe(queue: CaptureQueue): Promise<WipeResult> {
   if ((await db.outbox.count()) > 0) return 'unsent';
   const lib = await import('./sync');
   try {
-    await queue.clear(); // isinya sudah dicatat; gagal di sini = diketahui sebelum ada yang hilang
+    // Isinya sudah dicatat, kecuali bila akses notifikasi mati: itu dibuang (disebut di dialog).
+    // Dikosongkan sebelum menghapus agar kegagalannya diketahui selagi catatan masih utuh.
+    await queue.clear();
     if (!(await lib.wipeLocalData(true))) return 'unsent';
   } catch (e) {
     return failed('kept', e);

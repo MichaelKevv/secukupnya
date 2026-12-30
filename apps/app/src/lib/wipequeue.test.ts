@@ -10,6 +10,8 @@ let queue: object[] = [];
 /** Nominal transaksi yang diterima server palsu. */
 let pushed: number[] = [];
 let logout: () => Promise<Response>;
+/** Server menolak token (401). */
+let revoked = false;
 const item = (amount = '10.000') => ({
   packageName: 'com.gojek.gopay',
   title: 'DANA',
@@ -31,6 +33,7 @@ beforeEach(() => {
   kv.clear();
   queue = [];
   pushed = [];
+  revoked = false;
   logout = async () => Response.json({ ok: true });
   clear.mockReset().mockImplementation(async () => void (queue = []));
   pending.mockReset().mockImplementation(async () => ({ items: [...queue] }));
@@ -42,6 +45,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url.includes('/auth/logout')) return logout();
+    if (revoked) return new Response('{}', { status: 401 });
     if (url.includes('/sync/pull'))
       return Response.json({ changes: [], cursor: 0, hasMore: false });
     if (!url.includes('/sync/push')) return new Response('{}', { status: 500 });
@@ -165,6 +169,28 @@ it('basis data gagal dihapus: belum keluar dan semuanya utuh', async () => {
   expect(await db.photos.count()).toBe(1);
   expect(result).toBe('kept');
 });
+
+it.each([false, true])(
+  'sesi berakhir saat sync (token gagal dihapus: %s): diminta masuk lagi',
+  async (stuck) => {
+    const { account, amounts, signOutAndWipe } = await open();
+    if (stuck) {
+      const { setDefaultStorage } = await import('./auth');
+      setDefaultStorage({
+        getItem: (k) => kv.get(k) ?? null,
+        setItem: (k, v) => void kv.set(k, v),
+        removeItem: () => Promise.reject(new Error('keystore')),
+      });
+    }
+    revoked = true;
+    const ask = vi.fn(yes);
+    expect(await signOutAndWipe(ask)).toBe('expired');
+    expect(ask).not.toHaveBeenCalled();
+    expect(account.problem).toBe('expired');
+    expect(await amounts()).toContain(1_000);
+    expect(clear).not.toHaveBeenCalled();
+  },
+);
 
 it('auto-catat gagal: berhenti sebelum bertanya, antrean utuh', async () => {
   const { intact, signOutAndWipe } = await open();

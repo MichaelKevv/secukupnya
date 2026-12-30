@@ -124,6 +124,14 @@ describe('sesi klien', () => {
     expect(await loadSession({ storage, now: 1 })).toBeNull();
   });
 
+  it('deleteAccount: akun terhapus tetap berhasil walau token lokal gagal dihapus', async () => {
+    storage.setItem('session', JSON.stringify(session));
+    const stuck = { ...storage, removeItem: () => Promise.reject(new Error('keystore')) };
+    await expect(
+      deleteAccount({ apiUrl: API, storage: stuck, fetchImpl: reply(200), now: 1 }),
+    ).resolves.toBeUndefined();
+  });
+
   it('deleteAccount tanpa login ditolak', async () => {
     await expect(deleteAccount({ apiUrl: API, storage, fetchImpl: reply(200) })).rejects.toThrow(
       'Belum login',

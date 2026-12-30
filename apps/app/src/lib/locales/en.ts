@@ -18,8 +18,8 @@ const en: Record<string, string> = {
   'Akun & sinkronisasi': 'Account & sync',
   'Akun dan data di server telah dihapus.': 'Your account and server data have been deleted.',
   'Akun dan sinkronisasi': 'Account and sync',
-  'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.':
-    'You are signed out and the data on this phone was deleted. Sign in again to get your records back, except receipt photos and Inbox items.',
+  'Anda sudah keluar dan data keuangan di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.':
+    'You are signed out and the financial data on this phone was deleted. Sign in again to get your records back, except receipt photos and Inbox items.',
   'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.':
     'You are signed out, but some data may still be on this phone. Clear the app data (or the site data, in a browser) in your device settings.',
   Anggaran: 'Budget',
@@ -145,8 +145,8 @@ const en: Record<string, string> = {
   'Hapus semua catatan "{0}" beserta riwayatnya?':
     'Delete all records for "{0}" and their history?',
   'Hapus semua catatan {0}': 'Delete all records for {0}',
-  'Hapus semua data dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen.':
-    'Delete all data from this phone? Your records stay in your account. Receipt photos and Inbox items are not in your account, so they are lost permanently.',
+  'Hapus semua data keuangan dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen. PIN, tema, bahasa, dan setelan pengingat di HP ini tetap ada.':
+    'Delete all financial data from this phone? Your records stay in your account. Receipt photos and Inbox items are not in your account, so they are lost permanently. The PIN, theme, language, and reminder settings on this phone are kept.',
   'Notifikasi yang belum dicatat juga dibuang. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.':
     'Notifications not recorded yet are also discarded. If Android backup is on, old data may come back when the app is reinstalled.',
   'Notifikasi belum berhasil dicatat, jadi data TIDAK dihapus. Coba lagi.':
@@ -189,7 +189,8 @@ const en: Record<string, string> = {
   Kelola: 'Manage',
   'Kelola uang': 'Manage money',
   Keluar: 'Out',
-  'Keluar dan hapus data dari HP ini': 'Sign out and delete data from this phone',
+  'Keluar dan hapus data keuangan dari HP ini':
+    'Sign out and delete financial data from this phone',
   'Keluar dari akun': 'Sign out',
   'Keluar, data tetap di HP ini': 'Sign out, keep data on this phone',
   Kemarin: 'Yesterday',
@@ -599,8 +600,11 @@ const en: Record<string, string> = {
     'Applies to Today, History, Budget, and Summary, on every device signed in to your account.',
   'Tidak ada koneksi. Perubahan dikirim otomatis saat tersambung lagi.':
     'No connection. Changes are sent automatically once you are back online.',
-  'Data di HP ini sudah dihapus, tetapi Anda belum keluar, jadi catatan akan tersinkron kembali. Coba lagi.':
-    'The data on this phone was deleted, but you are still signed in, so your records will sync back. Try again.',
+  'Data di HP ini sudah dihapus, tetapi Anda belum keluar, jadi catatan bisa tersinkron kembali. Coba lagi.':
+    'The data on this phone was deleted, but you are still signed in, so your records may sync back. Try again.',
+  'Sesi berakhir, jadi data TIDAK dihapus dari HP ini. Masuk lagi, lalu coba lagi.':
+    'Your session ended, so the data was NOT deleted from this phone. Sign in, then try again.',
+  'Gagal keluar. Coba lagi.': 'Could not sign out. Try again.',
   'Data gagal dihapus dan Anda belum keluar. Coba lagi.':
     'The data could not be deleted and you are still signed in. Try again.',
   'Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini. Coba lagi.':

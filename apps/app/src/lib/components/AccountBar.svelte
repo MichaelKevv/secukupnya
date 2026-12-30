@@ -57,9 +57,13 @@
   }
 
   async function signOut() {
-    await (await syncLib()).signOut();
-    leaving = false;
     notice = '';
+    try {
+      await (await syncLib()).signOut();
+      leaving = false;
+    } catch {
+      notice = _('Gagal keluar. Coba lagi.');
+    }
   }
 
   /** Keluar lalu hapus data dari perangkat ini (HP bersama). Urutan amannya ada di autosync. */
@@ -70,13 +74,14 @@
     leaving = false;
     notice = {
       done: _(
-        'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.',
+        'Anda sudah keluar dan data keuangan di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.',
       ),
       capture: _('Notifikasi belum berhasil dicatat, jadi data TIDAK dihapus. Coba lagi.'),
       unsent: _('Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini. Coba lagi.'),
+      expired: _('Sesi berakhir, jadi data TIDAK dihapus dari HP ini. Masuk lagi, lalu coba lagi.'),
       kept: _('Data gagal dihapus dan Anda belum keluar. Coba lagi.'),
       signedin: _(
-        'Data di HP ini sudah dihapus, tetapi Anda belum keluar, jadi catatan akan tersinkron kembali. Coba lagi.',
+        'Data di HP ini sudah dihapus, tetapi Anda belum keluar, jadi catatan bisa tersinkron kembali. Coba lagi.',
       ),
       partial: _(
         'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.',
@@ -86,7 +91,7 @@
 
   function wipeQuestion(): string {
     const text = _(
-      'Hapus semua data dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen.',
+      'Hapus semua data keuangan dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen. PIN, tema, bahasa, dan setelan pengingat di HP ini tetap ada.',
     );
     if (!isNative()) return text;
     return `${text}\n\n${_('Notifikasi yang belum dicatat juga dibuang. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.')}`;
@@ -147,7 +152,7 @@
             {_('Keluar, data tetap di HP ini')}
           </button>
           <button class="btn btn-danger" disabled={locked} onclick={signOutAndWipe}>
-            {_('Keluar dan hapus data dari HP ini')}
+            {_('Keluar dan hapus data keuangan dari HP ini')}
           </button>
           <button
             class="btn btn-ghost"

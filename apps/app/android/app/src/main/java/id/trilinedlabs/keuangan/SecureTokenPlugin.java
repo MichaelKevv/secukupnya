@@ -97,9 +97,10 @@ public class SecureTokenPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /** commit(), bukan apply(): ditolak bila gagal ditulis, karena tokennya masih ada di HP. */
     @PluginMethod
     public void remove(PluginCall call) {
-        prefs().edit().remove(PREF_KEY).apply();
-        call.resolve();
+        if (prefs().edit().remove(PREF_KEY).commit()) call.resolve();
+        else call.reject("Gagal menghapus");
     }
 }
