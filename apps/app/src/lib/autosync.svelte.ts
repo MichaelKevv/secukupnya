@@ -4,7 +4,7 @@ import { account } from './account.svelte';
 import { API_URL, clearSession, loadSession, logout, type Session } from './auth';
 import { fetchBilling, paymentCleared, paymentPending } from './billing';
 import { db } from './db';
-import { initNativeStorage, isNative, listenForLogin } from './native';
+import { initNativeStorage, isNative, listenForLogin, wipeWithQueue } from './native';
 import { savePlan } from './plan';
 import { settings } from './settings.svelte';
 
@@ -180,14 +180,18 @@ export async function signOut(): Promise<void> {
   forget();
 }
 
-/** Keluar lalu hapus data dari perangkat ini. Pemanggil sudah memastikan semuanya terkirim. */
-export async function signOutAndWipe(): Promise<void> {
-  await signOut();
-  await running; // sync yang masih jalan bisa menulis lagi setelah dihapus
-  await (await import('./sync')).wipeLocalData();
-  settings.setStartDay(1);
-  await (await import('./repo')).ensureSeed();
-}
+/**
+ * Keluar lalu hapus data dari perangkat ini. Pemanggil sudah memastikan semuanya terkirim. Bila gagal,
+ * `account.session` yang masih ada berarti belum ada yang dihapus.
+ */
+export const signOutAndWipe = (): Promise<void> =>
+  wipeWithQueue(async () => {
+    await signOut();
+    await running; // sync yang masih jalan bisa menulis lagi setelah dihapus
+    await (await import('./sync')).wipeLocalData();
+    settings.setStartDay(1);
+    await (await import('./repo')).ensureSeed();
+  });
 
 /** Setelah akun di server dihapus. */
 export const accountRemoved = forget;

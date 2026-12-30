@@ -20,6 +20,8 @@ const en: Record<string, string> = {
   'Akun dan sinkronisasi': 'Account and sync',
   'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk memulihkannya.':
     'You are signed out and the data on this phone was deleted. Sign in again to restore it.',
+  'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.':
+    'You are signed out, but some data may still be on this phone. Clear the app data (or the site data, in a browser) in your device settings.',
   Anggaran: 'Budget',
   Arsipkan: 'Archive',
   'Arsipkan {0}': 'Archive {0}',
@@ -592,6 +594,8 @@ const en: Record<string, string> = {
     'Applies to Today, History, Budget, and Summary, on every device signed in to your account.',
   'Tidak ada koneksi. Perubahan dikirim otomatis saat tersambung lagi.':
     'No connection. Changes are sent automatically once you are back online.',
+  'Data gagal dihapus dan Anda belum keluar. Coba lagi.':
+    'The data could not be deleted and you are still signed in. Try again.',
   'Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini.':
     'Your data is not saved on the server yet, so it was NOT removed from this phone.',
   'Sinkronisasi gratis untuk saat ini.': 'Sync is free for now.',

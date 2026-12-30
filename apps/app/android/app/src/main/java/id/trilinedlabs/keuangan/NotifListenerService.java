@@ -118,8 +118,11 @@ public class NotifListenerService extends NotificationListenerService {
         }
     }
 
-    static void clear(Context ctx) {
-        prefs(ctx).edit().remove(KEY).apply();
+    /** Kosongkan antrean. commit(), bukan apply(): false = gagal ditulis, isinya masih di HP. */
+    static boolean clear(Context ctx) {
+        synchronized (LOCK) {
+            return prefs(ctx).edit().remove(KEY).commit();
+        }
     }
 
     private static SharedPreferences prefs(Context ctx) {

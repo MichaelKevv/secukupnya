@@ -110,4 +110,11 @@ public class NotificationCapturePlugin extends Plugin {
             call.reject("Antrean notifikasi rusak");
         }
     }
+
+    /** Buang seluruh antrean ("Keluar dan hapus data"). Ditolak bila gagal ditulis. */
+    @PluginMethod
+    public void clear(PluginCall call) {
+        if (NotifListenerService.clear(getContext())) call.resolve();
+        else call.reject("Antrean notifikasi gagal dikosongkan");
+    }
 }

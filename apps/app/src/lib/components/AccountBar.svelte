@@ -71,8 +71,18 @@
       return;
     }
     if (!confirm(_('Hapus semua data keuangan dari HP ini? Data tetap ada di akun Anda.'))) return;
-    await lib.signOutAndWipe();
     leaving = false;
+    try {
+      await lib.signOutAndWipe();
+    } catch (e) {
+      console.error('Hapus data gagal', (e as Error).name);
+      notice = account.session
+        ? _('Data gagal dihapus dan Anda belum keluar. Coba lagi.')
+        : _(
+            'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.',
+          );
+      return;
+    }
     notice = _('Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk memulihkannya.');
   }
 

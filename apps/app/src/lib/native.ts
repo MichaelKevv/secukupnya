@@ -143,6 +143,8 @@ interface NotificationCapturePlugin {
   openBackgroundSettings(): Promise<void>;
   pending(): Promise<{ items: import('./autocatat').RawNotification[] }>;
   done(opts: { count: number }): Promise<void>;
+  /** Ditolak bila gagal ditulis. */
+  clear(): Promise<void>;
 }
 
 /**
@@ -191,11 +193,32 @@ export async function openNotificationAccessSettings(): Promise<void> {
 
 /** Mencatat antrean notifikasi dari native. Dipanggil saat aplikasi dibuka dan kembali ke depan. */
 export function runAutoCapture(): Promise<import('./autocatat').AutoRecordResult | null> {
+  if (wiping) return Promise.resolve(null);
   // Satu per satu: dua pemanggilan bersamaan akan membaca antrean yang sama.
   capturing ??= capture().finally(() => (capturing = null));
   return capturing;
 }
 let capturing: ReturnType<typeof capture> | null = null;
+let wiping = false;
+
+/**
+ * Jalankan `wipe` dengan antrean notifikasi ikut kosong; di web hanya menjalankan `wipe`. Dikosongkan
+ * sebelumnya, agar kegagalan diketahui selagi belum ada yang hilang, dan sesudahnya, untuk notifikasi
+ * yang masuk di antaranya. Selama itu auto-catat berhenti supaya tidak menulis ke data yang dihapus.
+ */
+export async function wipeWithQueue(wipe: () => Promise<void>): Promise<void> {
+  if (!isNative()) return wipe();
+  wiping = true;
+  try {
+    await capturing?.catch(() => {});
+    const { plugin } = await capturePlugin();
+    await plugin.clear();
+    await wipe();
+    await plugin.clear();
+  } finally {
+    wiping = false;
+  }
+}
 
 async function capture(): Promise<import('./autocatat').AutoRecordResult | null> {
   if (!isNative()) return null;
