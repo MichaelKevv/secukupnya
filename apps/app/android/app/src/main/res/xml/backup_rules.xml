@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ke bawah. Isinya harus sama dengan data_extraction_rules.xml; hanya <exclude>. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="secure_token.xml" />
+    <exclude domain="sharedpref" path="notif_queue.xml" />
+</full-backup-content>

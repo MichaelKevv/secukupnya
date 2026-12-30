@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadangan Google dan pindah HP, Android 12+. Android 11 ke bawah: backup_rules.xml.
+  Hanya <exclude>. Satu <include> saja membuat semua data lain berhenti dicadangkan.
+  Nama berkas = konstanta PREFS di SecureTokenPlugin dan NotifListenerService (backup-rules.test.ts).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="secure_token.xml" />
+        <exclude domain="sharedpref" path="notif_queue.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="secure_token.xml" />
+        <exclude domain="sharedpref" path="notif_queue.xml" />
+    </device-transfer>
+</data-extraction-rules>
