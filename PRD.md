@@ -102,8 +102,8 @@ Sekarang notifikasi tanpa dompet yang cocok dilaporkan sumbernya, tetapi isinya 
 - Mengetuk Catat dua kali, atau notifikasi kembar, tetap menghasilkan satu transaksi.
 - Memilih dompet diingat untuk sumber yang sama berikutnya, dan pilihan itu bisa diubah.
 - OTP, promo, dan notifikasi tanpa nominal tidak pernah masuk.
-- Isi Kotak masuk hanya ada di perangkat: tidak ikut sinkronisasi maupun cadangan. Yang tidak ditanggapi
-  terhapus setelah 30 hari.
+- Isi Kotak masuk tidak dikirim ke server kami: tidak ikut sinkronisasi maupun berkas cadangan JSON, tetapi
+  bisa ikut cadangan Android dan pindah HP. Yang lewat 30 hari terhapus saat aplikasi dibuka.
 - Tersedia hanya di APK Android.
 
 ### F3. Bagikan tangkapan layar ke Secukupnya (Android)

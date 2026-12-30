@@ -59,7 +59,8 @@ belanja: _hari ini masih boleh keluar berapa?_
 | Akun      | Masuk dengan Google, sinkronisasi otomatis HP dan web, hapus akun beserta datanya di server |
 | Lainnya   | Kunci PIN, mode gelap, bahasa Indonesia dan Inggris                                         |
 
-\* Mulai v0.5.0. Foto struk disimpan di perangkat saja, tidak ikut sinkronisasi maupun cadangan.
+\* Mulai v0.5.0. Foto struk tidak dikirim ke server kami dan tidak ada di berkas cadangan JSON, tetapi bisa ikut
+cadangan Android dan pindah HP.
 
 **Gratis:** mencatat tanpa batas dan semua fitur di atas, dengan batas 3 dompet aktif, 3 anggaran kategori
 per bulan, 3 tagihan atau jadwal, 2 tujuan tabungan, dan 10 catat lewat teks per hari. Sinkronisasi

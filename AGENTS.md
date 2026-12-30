@@ -39,6 +39,7 @@ Build Android butuh JDK 21, Node 24, dan Android SDK; langkahnya ada di CLAUDE.m
 4. Mengubah atau menghapus baris memakai `nextStamp(lama.updatedAt)`, bukan `Date.now()` saja.
 5. **Migrasi Dexie dan D1 hanya maju.** Jangan mengedit yang lama.
 6. **Teks, foto, dan notifikasi diproses di perangkat.** Jangan mengirim atau mencatatnya ke log.
+   Datanya tetap bisa ikut cadangan Android, jadi jangan menulis "hanya di perangkat ini".
 7. **Tanpa tebakan yang diam-diam.** Bila nominal, dompet, atau arah meragukan, kosongkan atau tanyakan.
 8. Pengenal teknis tetap `keuangan` (applicationId, skema tautan, nama basis data). Jangan diganti.
 9. Tidak ada secret di repo. Repo ini publik, termasuk contoh dan tangkapan layarnya: pakai data karangan.
