@@ -13,8 +13,12 @@
   /** Pilihan keluar sedang ditampilkan (simpan data di HP atau hapus). */
   let leaving = $state(false);
 
+  const locked = $derived(account.busy || account.wiping !== null);
+
   const status = $derived.by(() => {
+    if (account.wiping === 'deleting') return _('Menghapus data…');
     if (account.busy) return _('Menyinkronkan…');
+    if (account.wiping) return _('Memeriksa…');
     switch (account.problem) {
       case 'premium':
         return _('Sinkronisasi butuh Premium. Data tetap aman di perangkat.');
@@ -58,32 +62,34 @@
     notice = '';
   }
 
-  /**
-   * Keluar lalu hapus data dari perangkat ini (HP bersama). Hanya bila sync barusan berhasil dan tidak
-   * ada perubahan yang tertinggal; selain itu data dibiarkan agar tidak ada yang hilang.
-   */
+  /** Keluar lalu hapus data dari perangkat ini (HP bersama). Urutan amannya ada di autosync. */
   async function signOutAndWipe() {
-    const lib = await syncLib();
-    const synced = await lib.syncNow();
-    if (!synced || (await (await import('#lib/sync')).hasUnsyncedChanges())) {
-      notice = _('Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini.');
-      leaving = false;
-      return;
-    }
-    if (!confirm(_('Hapus semua data keuangan dari HP ini? Data tetap ada di akun Anda.'))) return;
+    notice = '';
+    const result = await (await syncLib()).signOutAndWipe(() => confirm(wipeQuestion()));
+    if (result === 'cancelled') return;
     leaving = false;
-    try {
-      await lib.signOutAndWipe();
-    } catch (e) {
-      console.error('Hapus data gagal', (e as Error).name);
-      notice = account.session
-        ? _('Data gagal dihapus dan Anda belum keluar. Coba lagi.')
-        : _(
-            'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.',
-          );
-      return;
-    }
-    notice = _('Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk memulihkannya.');
+    notice = {
+      done: _(
+        'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.',
+      ),
+      capture: _('Notifikasi belum berhasil dicatat, jadi data TIDAK dihapus. Coba lagi.'),
+      unsent: _('Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini. Coba lagi.'),
+      kept: _('Data gagal dihapus dan Anda belum keluar. Coba lagi.'),
+      signedin: _(
+        'Data di HP ini sudah dihapus, tetapi Anda belum keluar, jadi catatan akan tersinkron kembali. Coba lagi.',
+      ),
+      partial: _(
+        'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.',
+      ),
+    }[result];
+  }
+
+  function wipeQuestion(): string {
+    const text = _(
+      'Hapus semua data dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen.',
+    );
+    if (!isNative()) return text;
+    return `${text}\n\n${_('Notifikasi yang belum dicatat juga dibuang. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.')}`;
   }
 
   async function removeAccount() {
@@ -111,13 +117,21 @@
       <p class="text-muted" role="status">{notice || status}</p>
       {#if account.billing}<Subscription billing={account.billing} />{/if}
       <div class="mt-1 flex flex-wrap gap-2">
-        <button class="btn btn-primary" disabled={account.busy} onclick={sync}>
+        <button class="btn btn-primary" disabled={locked} onclick={sync}>
           {_('Sinkronkan')}
         </button>
-        <button class="btn btn-secondary" onclick={() => (leaving = !leaving)}>
+        <button
+          class="btn btn-secondary"
+          disabled={account.wiping !== null}
+          onclick={() => (leaving = !leaving)}
+        >
           {tc('akun', 'Keluar')}
         </button>
-        <button class="btn btn-ghost text-expense" onclick={removeAccount}>
+        <button
+          class="btn btn-ghost text-expense"
+          disabled={account.wiping !== null}
+          onclick={removeAccount}
+        >
           {_('Hapus akun')}
         </button>
       </div>
@@ -129,13 +143,19 @@
               'Bila HP ini dipakai orang lain, hapus datanya agar tidak terlihat atau ikut masuk ke akun mereka.',
             )}
           </p>
-          <button class="btn btn-secondary" disabled={account.busy} onclick={signOut}>
+          <button class="btn btn-secondary" disabled={locked} onclick={signOut}>
             {_('Keluar, data tetap di HP ini')}
           </button>
-          <button class="btn btn-danger" disabled={account.busy} onclick={signOutAndWipe}>
+          <button class="btn btn-danger" disabled={locked} onclick={signOutAndWipe}>
             {_('Keluar dan hapus data dari HP ini')}
           </button>
-          <button class="btn btn-ghost" onclick={() => (leaving = false)}>{_('Batal')}</button>
+          <button
+            class="btn btn-ghost"
+            disabled={account.wiping !== null}
+            onclick={() => (leaving = false)}
+          >
+            {_('Batal')}
+          </button>
         </div>
       {/if}
     {:else}
@@ -143,7 +163,11 @@
       {#if notice || account.loginMessage || status}
         <p class="text-muted" role="status">{notice || account.loginMessage || status}</p>
       {/if}
-      <button class="btn btn-secondary mt-1 w-full" onclick={signIn}>
+      <button
+        class="btn btn-secondary mt-1 w-full"
+        disabled={account.wiping !== null}
+        onclick={signIn}
+      >
         {_('Masuk dengan Google')}
       </button>
       <p class="text-xs text-muted">

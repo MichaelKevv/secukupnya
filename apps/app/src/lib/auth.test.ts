@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSession,
   deleteAccount,
@@ -98,6 +98,20 @@ describe('sesi klien', () => {
     }) as unknown as typeof fetch;
     await logout({ apiUrl: API, storage, fetchImpl: spy, now: 1 });
     expect(seen).toEqual({ url: `${API}/v1/auth/logout`, auth: `Bearer ${session.token}` });
+  });
+
+  it('logout tidak menunggu server selamanya', async () => {
+    storage.setItem('session', JSON.stringify(session));
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    const hanging = ((_url: string, init?: RequestInit) =>
+      new Promise((_ok, fail) => {
+        if (init?.signal?.aborted) fail(init.signal.reason);
+      })) as unknown as typeof fetch;
+    const late = new Promise((r) => setTimeout(() => r('macet'), 500));
+    const done = logout({ apiUrl: API, storage, fetchImpl: hanging, now: 1 }).then(() => 'selesai');
+    expect(await Promise.race([done, late])).toBe('selesai');
+    expect(timeout).toHaveBeenCalledWith(5_000);
+    timeout.mockRestore();
   });
 
   it('deleteAccount: sukses membersihkan sesi; gagal mempertahankannya agar bisa dicoba lagi', async () => {

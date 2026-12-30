@@ -18,8 +18,8 @@ const en: Record<string, string> = {
   'Akun & sinkronisasi': 'Account & sync',
   'Akun dan data di server telah dihapus.': 'Your account and server data have been deleted.',
   'Akun dan sinkronisasi': 'Account and sync',
-  'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk memulihkannya.':
-    'You are signed out and the data on this phone was deleted. Sign in again to restore it.',
+  'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.':
+    'You are signed out and the data on this phone was deleted. Sign in again to get your records back, except receipt photos and Inbox items.',
   'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.':
     'You are signed out, but some data may still be on this phone. Clear the app data (or the site data, in a browser) in your device settings.',
   Anggaran: 'Budget',
@@ -145,8 +145,13 @@ const en: Record<string, string> = {
   'Hapus semua catatan "{0}" beserta riwayatnya?':
     'Delete all records for "{0}" and their history?',
   'Hapus semua catatan {0}': 'Delete all records for {0}',
-  'Hapus semua data keuangan dari HP ini? Data tetap ada di akun Anda.':
-    'Delete all financial data from this phone? It stays in your account.',
+  'Hapus semua data dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen.':
+    'Delete all data from this phone? Your records stay in your account. Receipt photos and Inbox items are not in your account, so they are lost permanently.',
+  'Notifikasi yang belum dicatat juga dibuang. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.':
+    'Notifications not recorded yet are also discarded. If Android backup is on, old data may come back when the app is reinstalled.',
+  'Notifikasi belum berhasil dicatat, jadi data TIDAK dihapus. Coba lagi.':
+    'Notifications could not be recorded, so the data was NOT deleted. Try again.',
+  'Menghapus data…': 'Deleting data…',
   'Hapus semua transaksi': 'Delete all transactions',
   'Hapus transaksi': 'Delete transaction',
   'Hapus transaksi ini?': 'Delete this transaction?',
@@ -266,8 +271,8 @@ const en: Record<string, string> = {
   'Per kategori': 'By category',
   'Periksa sekarang': 'Check now',
   Peserta: 'Participants',
-  'Pilih berkas CSV atau Excel (.xlsx): hasil ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau spreadsheet buatan sendiri. Berkas dibaca di perangkat ini saja, tidak dikirim ke mana pun.':
-    'Choose a CSV or Excel (.xlsx) file: an export from this app, Money Manager, Money Lover, a bank statement or your own spreadsheet. The file is read on this device only and never sent anywhere.',
+  'Pilih berkas CSV atau Excel (.xlsx): hasil ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau spreadsheet buatan sendiri. Berkas dibaca di perangkat ini, tidak dikirim ke server kami. Transaksi hasil impor ikut disinkronkan bila Anda masuk akun.':
+    'Choose a CSV or Excel (.xlsx) file: an export from this app, Money Manager, Money Lover, a bank statement or your own spreadsheet. The file is read on this device and not sent to our server. Imported transactions sync if you are signed in.',
   'Pintasan: N': 'Shortcut: N',
   'Piutang (dipinjam orang)': 'Loan (someone owes me)',
   'Porsi tidak sama rata (atur bobot)': 'Unequal shares (set weights)',
@@ -594,10 +599,12 @@ const en: Record<string, string> = {
     'Applies to Today, History, Budget, and Summary, on every device signed in to your account.',
   'Tidak ada koneksi. Perubahan dikirim otomatis saat tersambung lagi.':
     'No connection. Changes are sent automatically once you are back online.',
+  'Data di HP ini sudah dihapus, tetapi Anda belum keluar, jadi catatan akan tersinkron kembali. Coba lagi.':
+    'The data on this phone was deleted, but you are still signed in, so your records will sync back. Try again.',
   'Data gagal dihapus dan Anda belum keluar. Coba lagi.':
     'The data could not be deleted and you are still signed in. Try again.',
-  'Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini.':
-    'Your data is not saved on the server yet, so it was NOT removed from this phone.',
+  'Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini. Coba lagi.':
+    'Your data is not saved on the server yet, so it was NOT removed from this phone. Try again.',
   'Sinkronisasi gratis untuk saat ini.': 'Sync is free for now.',
   'Paket gratis': 'Free plan',
   'Sinkronisasi bermasalah. Buka Profil.': 'Sync has a problem. Open Profile.',

@@ -1,10 +1,17 @@
 import { t as _ } from '@tl/core';
 import { liveQuery } from 'dexie';
 import { account } from './account.svelte';
-import { API_URL, clearSession, loadSession, logout, type Session } from './auth';
+import { API_URL, clearSession, endSession, loadSession, logout, type Session } from './auth';
 import { fetchBilling, paymentCleared, paymentPending } from './billing';
 import { db } from './db';
-import { initNativeStorage, isNative, listenForLogin, wipeWithQueue } from './native';
+import {
+  initNativeStorage,
+  isNative,
+  listenForLogin,
+  runAutoCapture,
+  withCapturePaused,
+  type CaptureQueue,
+} from './native';
 import { savePlan } from './plan';
 import { settings } from './settings.svelte';
 
@@ -29,6 +36,8 @@ const remember = (value: boolean) => {
 let pending = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<boolean> | null = null;
+/** Data sedang dihapus: sync baru tidak boleh dimulai. */
+let frozen = false;
 let started: Promise<void> | undefined;
 let payTimers: ReturnType<typeof setTimeout>[] = [];
 
@@ -116,7 +125,7 @@ export function syncNow(): Promise<boolean> {
 }
 
 async function run(): Promise<boolean> {
-  if (!account.session) return false;
+  if (!account.session || frozen) return false;
   account.busy = true;
   try {
     const session = await loadSession();
@@ -181,17 +190,80 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Keluar lalu hapus data dari perangkat ini. Pemanggil sudah memastikan semuanya terkirim. Bila gagal,
- * `account.session` yang masih ada berarti belum ada yang dihapus.
+ * - `done`: sudah keluar dan data terhapus.
+ * - `cancelled`: pengguna membatalkan, atau penghapusan lain sedang berjalan.
+ * - `capture`: notifikasi di antrean gagal dicatat. `unsent`: ada catatan yang belum terkirim.
+ * - `kept`: gagal menghapus. Pada ketiganya pengguna masih masuk dan semua catatan utuh.
+ * - `signedin`: data terhapus, tetapi sesinya gagal dihapus, jadi catatan akan tersinkron kembali.
+ * - `partial`: sudah keluar dan catatan terhapus, tetapi langkah sesudahnya gagal.
  */
-export const signOutAndWipe = (): Promise<void> =>
-  wipeWithQueue(async () => {
-    await signOut();
-    await running; // sync yang masih jalan bisa menulis lagi setelah dihapus
-    await (await import('./sync')).wipeLocalData();
+export type WipeResult =
+  'done' | 'cancelled' | 'capture' | 'unsent' | 'kept' | 'signedin' | 'partial';
+
+/**
+ * Keluar lalu hapus data dari perangkat ini. Tidak ada catatan yang boleh hilang: antrean notifikasi
+ * dicatat dan dikirim dulu, lalu diperiksa lagi setelah `ask` (konfirmasi pengguna), tepat sebelum
+ * menghapus.
+ */
+export async function signOutAndWipe(ask: () => boolean): Promise<WipeResult> {
+  if (account.wiping) return 'cancelled';
+  account.wiping = 'checking';
+  try {
+    try {
+      await runAutoCapture();
+    } catch (e) {
+      return failed('capture', e);
+    }
+    await running; // sync yang sudah berjalan bisa melewatkan hasil auto-catat barusan
+    if (!(await syncNow()) || (await db.outbox.count()) > 0) return 'unsent';
+    if (!ask()) return 'cancelled';
+    account.wiping = 'deleting';
+    frozen = true;
+    return await withCapturePaused(wipe);
+  } catch (e) {
+    return failed('kept', e); // mis. basis data tidak terbaca; wipe() menangani sendiri yang sesudahnya
+  } finally {
+    frozen = false;
+    account.wiping = null;
+  }
+}
+
+async function wipe(queue: CaptureQueue): Promise<WipeResult> {
+  try {
+    await queue.flush();
+  } catch (e) {
+    return failed('capture', e);
+  }
+  await running; // bisa menulis lagi setelah dihapus
+  if ((await db.outbox.count()) > 0) return 'unsent';
+  const lib = await import('./sync');
+  try {
+    await queue.clear(); // isinya sudah dicatat; gagal di sini = diketahui sebelum ada yang hilang
+    if (!(await lib.wipeLocalData(true))) return 'unsent';
+  } catch (e) {
+    return failed('kept', e);
+  }
+  try {
+    const revoke = await endSession();
+    void revoke(); // jaringan yang menggantung tidak menahan penghapusan
+  } catch (e) {
+    return failed('signedin', e);
+  }
+  forget();
+  try {
     settings.setStartDay(1);
     await (await import('./repo')).ensureSeed();
-  });
+    await queue.clear(); // notifikasi yang masuk selagi data dihapus
+  } catch (e) {
+    return failed('partial', e);
+  }
+  return 'done';
+}
+
+function failed(result: WipeResult, e: unknown): WipeResult {
+  console.error('Keluar dan hapus data gagal:', result, (e as Error).name);
+  return result;
+}
 
 /** Setelah akun di server dihapus. */
 export const accountRemoved = forget;

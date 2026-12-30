@@ -1,39 +1,56 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-/** "Keluar dan hapus data" di Android: antrean notifikasi ikut kosong, dan kegagalannya terlihat. */
+/** "Keluar dan hapus data": tidak ada catatan yang hilang diam-diam, dan kegagalannya terlihat. */
 vi.stubGlobal('$state', <T>(v: T) => v); // vitest di sini tanpa compiler Svelte
 
 const kv = new Map<string, string>();
 const session = { token: 't', expiresAt: Date.now() + 1e9, user: { id: 'u1', email: 'a@b.c' } };
 /** Tiruan antrean di NotifListenerService. */
 let queue: object[] = [];
-const item = () => ({
-  packageName: 'id.dana',
+/** Nominal transaksi yang diterima server palsu. */
+let pushed: number[] = [];
+let logout: () => Promise<Response>;
+const item = (amount = '10.000') => ({
+  packageName: 'com.gojek.gopay',
   title: 'DANA',
-  text: 'Pembayaran berhasil Rp10.000 ke Kopi Senja',
+  text: `Pembayaran Rp${amount} ke Kopi Senja berhasil`,
   postedAt: Date.now(),
 });
 const clear = vi.fn(async () => void (queue = []));
+const pending = vi.fn(async () => ({ items: [...queue] }));
 const plugin = {
   isEnabled: async () => ({ enabled: true, connected: true, xiaomi: false }),
-  pending: vi.fn(async () => ({ items: [...queue] })),
+  pending,
   done: async ({ count }: { count: number }) => void queue.splice(0, count),
   clear,
 };
 
 beforeEach(() => {
   vi.resetModules();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   kv.clear();
   queue = [];
+  pushed = [];
+  logout = async () => Response.json({ ok: true });
   clear.mockReset().mockImplementation(async () => void (queue = []));
-  plugin.pending.mockClear();
+  pending.mockReset().mockImplementation(async () => ({ items: [...queue] }));
   vi.doMock('@capacitor/core', () => ({ registerPlugin: () => plugin }));
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => kv.get(k) ?? null,
     setItem: (k: string, v: string) => void kv.set(k, v),
     removeItem: (k: string) => void kv.delete(k),
   });
-  vi.stubGlobal('fetch', async () => new Response('{}', { status: 500 }));
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/auth/logout')) return logout();
+    if (url.includes('/sync/pull'))
+      return Response.json({ changes: [], cursor: 0, hasMore: false });
+    if (!url.includes('/sync/push')) return new Response('{}', { status: 500 });
+    const { changes } = JSON.parse(String(init!.body)) as {
+      changes: { entity: string; record: { amount: number } }[];
+    };
+    pushed.push(...changes.filter((c) => c.entity === 'transaction').map((c) => c.record.amount));
+    return Response.json({ accepted: changes.length });
+  });
 });
 afterEach(async () => {
   const { db } = await import('./db');
@@ -41,6 +58,7 @@ afterEach(async () => {
   db.close();
   vi.doUnmock('@capacitor/core');
   vi.stubGlobal('Capacitor', undefined);
+  vi.restoreAllMocks();
 });
 
 async function open(native = true) {
@@ -51,64 +69,207 @@ async function open(native = true) {
   const { db } = await import('./db');
   const repo = await import('./repo');
   await repo.ensureSeed();
-  await repo.addTransaction({ kind: 'expense', amount: 1_000, walletId: repo.seedId(0, 0) });
-  const { signOutAndWipe } = await import('./autosync.svelte');
+  await (await import('./manage')).addWallet({ name: 'GoPay', kind: 'ewallet', openingBalance: 0 });
+  const add = (amount: number) =>
+    repo.addTransaction({ kind: 'expense', amount, walletId: repo.seedId(0, 0) });
+  await add(1_000);
+  const sync = await import('./autosync.svelte');
   const { runAutoCapture } = await import('./native');
-  return { account, db, signOutAndWipe, runAutoCapture };
+  const amounts = async () => (await db.transactions.toArray()).map((t) => t.amount).sort();
+  /** Belum keluar dan semua catatan masih ada. */
+  const intact = async () => {
+    expect(account.session).not.toBeNull();
+    expect(kv.has('session')).toBe(true);
+    expect(await amounts()).toContain(1_000);
+    expect(account.wiping).toBeNull();
+  };
+  return { account, db, add, amounts, intact, runAutoCapture, ...sync };
 }
+const yes = () => true;
 
-it('antrean ikut dikosongkan, termasuk yang masuk selagi data dihapus', async () => {
-  const { account, db, signOutAndWipe, runAutoCapture } = await open();
+it('notifikasi di antrean dicatat dan terkirim sebelum datanya dihapus', async () => {
+  const { account, db, signOutAndWipe } = await open();
   queue = [item()];
-  clear.mockImplementationOnce(async () => {
-    queue = [item()]; // notifikasi baru, tepat setelah antrean dikosongkan
-    expect(await runAutoCapture()).toBeNull(); // aplikasi kembali ke depan: tidak boleh dicatat
-  });
-  await signOutAndWipe();
+  const result = await signOutAndWipe(yes);
+  expect(pushed).toEqual(expect.arrayContaining([1_000, 10_000]));
+  expect(result).toBe('done');
   expect(queue).toEqual([]);
-  expect(plugin.pending).not.toHaveBeenCalled();
   expect(account.session).toBeNull();
   expect(await db.transactions.count()).toBe(0);
-  expect(await db.inbox.count()).toBe(0);
-  await runAutoCapture(); // setelah selesai, auto-catat jalan lagi
-  expect(plugin.pending).toHaveBeenCalledTimes(1);
 });
 
-it('antrean gagal dikosongkan: belum keluar dan tidak ada data yang dihapus', async () => {
-  const { account, db, signOutAndWipe, runAutoCapture } = await open();
+it('auto-catat yang sedang berjalan ditunggu, dan hasilnya terkirim', async () => {
+  const { db, signOutAndWipe, runAutoCapture } = await open();
   queue = [item()];
-  clear.mockRejectedValueOnce(new Error('tulis'));
-  await expect(signOutAndWipe()).rejects.toThrow('tulis');
-  expect(account.session).not.toBeNull();
-  expect(kv.has('session')).toBe(true);
-  expect(await db.transactions.count()).toBe(1);
-  await runAutoCapture();
-  expect(plugin.pending).toHaveBeenCalledTimes(1);
+  const capturing = runAutoCapture();
+  const result = await signOutAndWipe(yes);
+  expect(await capturing).toMatchObject({ recorded: 1 });
+  expect(pushed).toContain(10_000);
+  expect(result).toBe('done');
+  expect(await db.transactions.count()).toBe(0);
 });
 
-it('pengosongan terakhir gagal: tetap dilaporkan walau data sudah terhapus', async () => {
+it('notifikasi masuk selagi konfirmasi terbuka: dicatat, dan penghapusan dibatalkan', async () => {
+  const { amounts, intact, signOutAndWipe } = await open();
+  const result = await signOutAndWipe(() => {
+    queue = [item()];
+    return true;
+  });
+  expect(await amounts()).toContain(10_000);
+  await intact();
+  expect(result).toBe('unsent');
+  expect(clear).not.toHaveBeenCalled();
+  // Dicoba lagi: sekarang terkirim, lalu terhapus.
+  expect(await signOutAndWipe(yes)).toBe('done');
+  expect(pushed).toContain(10_000);
+});
+
+it('auto-catat berjalan saat konfirmasi dijawab: hasilnya tidak ikut terhapus', async () => {
+  const { amounts, intact, signOutAndWipe, runAutoCapture } = await open();
+  const result = await signOutAndWipe(() => {
+    queue = [item()];
+    void runAutoCapture();
+    return true;
+  });
+  expect(await amounts()).toContain(10_000);
+  await intact();
+  expect(result).toBe('unsent');
+});
+
+it('dicatat saat konfirmasi dijawab (web): catatannya tidak pernah hilang', async () => {
+  const { add, amounts, signOutAndWipe } = await open(false);
+  let adding: Promise<unknown> | undefined;
+  await signOutAndWipe(() => {
+    adding = add(7_000);
+    return true;
+  });
+  await adding;
+  expect(await amounts()).toContain(7_000);
+});
+
+it('dicatat tepat sebelum dihapus, setelah outbox diperiksa: dibatalkan', async () => {
+  const { add, amounts, intact, signOutAndWipe } = await open();
+  clear.mockImplementationOnce(async () => void (await add(7_000)));
+  const result = await signOutAndWipe(yes);
+  expect(await amounts()).toContain(7_000);
+  await intact();
+  expect(result).toBe('unsent');
+});
+
+it('basis data gagal dihapus: belum keluar dan semuanya utuh', async () => {
+  const { db, intact, signOutAndWipe } = await open();
+  await db.photos.put({ txId: 'x', blob: new Blob(['x']) });
+  vi.spyOn(db.inbox, 'clear').mockRejectedValue(new Error('penuh'));
+  const result = await signOutAndWipe(yes);
+  await intact();
+  expect(await db.photos.count()).toBe(1);
+  expect(result).toBe('kept');
+});
+
+it('auto-catat gagal: berhenti sebelum bertanya, antrean utuh', async () => {
+  const { intact, signOutAndWipe } = await open();
+  queue = [item()];
+  pending.mockRejectedValue(new Error('baca'));
+  const ask = vi.fn(yes);
+  const result = await signOutAndWipe(ask);
+  expect(queue).toHaveLength(1);
+  await intact();
+  expect(result).toBe('capture');
+  expect(ask).not.toHaveBeenCalled();
+});
+
+it('auto-catat gagal setelah konfirmasi: tidak ada yang dihapus', async () => {
+  const { intact, signOutAndWipe } = await open();
+  const result = await signOutAndWipe(() => {
+    queue = [item()];
+    pending.mockRejectedValue(new Error('baca'));
+    return true;
+  });
+  expect(queue).toHaveLength(1);
+  await intact();
+  expect(result).toBe('capture');
+});
+
+it('dibatalkan pengguna: tidak ada yang berubah', async () => {
+  const { intact, signOutAndWipe } = await open();
+  expect(await signOutAndWipe(() => false)).toBe('cancelled');
+  await intact();
+  expect(clear).not.toHaveBeenCalled();
+});
+
+it('antrean gagal dikosongkan: belum keluar, dan auto-catat jalan lagi', async () => {
+  const { intact, signOutAndWipe, runAutoCapture } = await open();
+  clear.mockRejectedValueOnce(new Error('tulis'));
+  expect(await signOutAndWipe(yes)).toBe('kept');
+  await intact();
+  pending.mockClear();
+  await runAutoCapture();
+  expect(pending).toHaveBeenCalledTimes(1);
+});
+
+it('token gagal dihapus: dilaporkan belum keluar, dan semua catatan sudah terkirim', async () => {
+  const { account, db, signOutAndWipe } = await open();
+  const { setDefaultStorage } = await import('./auth');
+  setDefaultStorage({
+    getItem: (k) => kv.get(k) ?? null,
+    setItem: (k, v) => void kv.set(k, v),
+    removeItem: () => Promise.reject(new Error('keystore')),
+  });
+  queue = [item()];
+  expect(await signOutAndWipe(yes)).toBe('signedin');
+  expect(account.session).toEqual(session);
+  expect(pushed).toEqual(expect.arrayContaining([1_000, 10_000]));
+  expect(await db.transactions.count()).toBe(0);
+  expect(account.wiping).toBeNull();
+});
+
+it('pengosongan terakhir gagal: dilaporkan walau data sudah terhapus', async () => {
   const { account, db, signOutAndWipe } = await open();
   clear.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('tulis'));
-  await expect(signOutAndWipe()).rejects.toThrow('tulis');
+  expect(await signOutAndWipe(yes)).toBe('partial');
   expect(account.session).toBeNull();
   expect(await db.transactions.count()).toBe(0);
   expect(await db.wallets.count()).toBeGreaterThan(0); // aplikasi tetap bisa dipakai
 });
 
-it('auto-catat yang sedang berjalan ditunggu, hasilnya ikut terhapus', async () => {
+it('notifikasi yang masuk selagi data dihapus tidak dicatat dan ikut dibuang', async () => {
   const { db, signOutAndWipe, runAutoCapture } = await open();
-  queue = [item()];
-  const capturing = runAutoCapture();
-  await signOutAndWipe();
-  expect(await capturing).toMatchObject({ waiting: 1 });
-  expect(await db.inbox.count()).toBe(0);
+  clear.mockImplementationOnce(async () => {
+    queue = [item()];
+    expect(await runAutoCapture()).toBeNull(); // aplikasi kembali ke depan
+  });
+  expect(await signOutAndWipe(yes)).toBe('done');
+  expect(clear).toHaveBeenCalledTimes(2);
   expect(queue).toEqual([]);
+  expect(await db.transactions.count()).toBe(0);
+});
+
+it('jaringan menggantung saat keluar tidak menahan penghapusan', async () => {
+  const { db, signOutAndWipe } = await open();
+  logout = () => new Promise(() => {});
+  const late = new Promise((r) => setTimeout(() => r('macet'), 2_000));
+  expect(await Promise.race([signOutAndWipe(yes), late])).toBe('done');
+  expect(await db.transactions.count()).toBe(0);
+});
+
+it('ketukan ganda: hanya satu penghapusan, dan tahapnya terlihat', async () => {
+  const { account, signOutAndWipe } = await open();
+  const ask = vi.fn(() => {
+    expect(account.wiping).toBe('checking');
+    return true;
+  });
+  clear.mockImplementationOnce(async () => expect(account.wiping).toBe('deleting'));
+  const both = [signOutAndWipe(ask), signOutAndWipe(ask)];
+  expect(await Promise.all(both)).toEqual(['done', 'cancelled']);
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(account.wiping).toBeNull();
 });
 
 it('di web plugin Android tidak disentuh', async () => {
   const { account, db, signOutAndWipe } = await open(false);
-  await signOutAndWipe();
+  expect(await signOutAndWipe(yes)).toBe('done');
   expect(clear).not.toHaveBeenCalled();
+  expect(pending).not.toHaveBeenCalled();
   expect(account.session).toBeNull();
   expect(await db.transactions.count()).toBe(0);
 });

@@ -129,7 +129,7 @@
   <section class="card flex flex-col gap-3 p-4 lg:p-6">
     <p class="text-sm text-muted">
       {_(
-        'Pilih berkas CSV atau Excel (.xlsx): hasil ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau spreadsheet buatan sendiri. Berkas dibaca di perangkat ini saja, tidak dikirim ke mana pun.',
+        'Pilih berkas CSV atau Excel (.xlsx): hasil ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau spreadsheet buatan sendiri. Berkas dibaca di perangkat ini, tidak dikirim ke server kami. Transaksi hasil impor ikut disinkronkan bila Anda masuk akun.',
       )}
     </p>
     <label class="btn btn-primary cursor-pointer self-start">

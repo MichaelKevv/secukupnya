@@ -11,6 +11,8 @@ export const account = $state<{
   session: Session | null;
   busy: boolean;
   problem: SyncProblem | null;
+  /** Tahap "Keluar dan hapus data" yang sedang berjalan; null = tidak ada. */
+  wiping: 'checking' | 'deleting' | null;
   /** Waktu sync terakhir yang berhasil sejak aplikasi dibuka (epoch ms); 0 = belum. */
   lastAt: number;
   billing: BillingStatus | null;
@@ -22,6 +24,7 @@ export const account = $state<{
   session: null,
   busy: false,
   problem: null,
+  wiping: null,
   lastAt: 0,
   billing: null,
   paying: false,

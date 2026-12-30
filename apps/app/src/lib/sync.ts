@@ -67,16 +67,18 @@ export async function claimSyncUser(userId: string): Promise<void> {
 export const hasUnsyncedChanges = async (): Promise<boolean> => (await db.outbox.count()) > 0;
 
 /**
- * Hapus SEMUA data keuangan dari perangkat ini (dipakai saat keluar di HP bersama). Pemanggil wajib
- * memastikan sync terakhir berhasil dan hasUnsyncedChanges() = false, agar tidak ada yang hilang.
+ * Hapus SEMUA data keuangan dari perangkat ini (dipakai saat keluar di HP bersama), semuanya atau tidak
+ * sama sekali. Dengan `onlyIfSent`, tidak menghapus apa pun dan menjawab false bila masih ada perubahan
+ * yang belum terkirim; diperiksa dalam transaksi yang sama, jadi catatan yang baru ditulis tidak hilang.
  * Pengaturan perangkat (tema, bahasa, PIN) di localStorage tidak disentuh.
  */
-export async function wipeLocalData(): Promise<void> {
-  await db.transaction('rw', SYNC_TABLES, async () => {
-    for (const table of SYNC_TABLES) await table.clear();
+export async function wipeLocalData(onlyIfSent = false): Promise<boolean> {
+  const tables = [...SYNC_TABLES, db.photos, db.inbox] as Table[];
+  return db.transaction('rw', tables, async () => {
+    if (onlyIfSent && (await db.outbox.count()) > 0) return false;
+    for (const table of tables) await table.clear();
+    return true;
   });
-  await db.photos.clear();
-  await db.inbox.clear();
 }
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;

@@ -134,19 +134,34 @@ export async function exchangeCode(
   return session;
 }
 
-/** Keluar: sesi lokal SELALU dihapus, walau server tidak terjangkau (pencabutan di server best-effort). */
-export async function logout(o: Opts = {}): Promise<void> {
+const LOGOUT_TIMEOUT_MS = 5_000;
+
+/**
+ * Hapus sesi lokal saja. Hasilnya fungsi untuk mencabut sesi di server (best-effort, tidak pernah
+ * gagal), agar pemanggil bisa memilih tidak menunggu jaringan.
+ */
+export async function endSession(o: Opts = {}): Promise<() => Promise<void>> {
   const session = await loadSession(o);
   await clearSession(o);
-  if (!session) return;
-  try {
-    await (o.fetchImpl ?? fetch)(`${o.apiUrl ?? API_URL}/v1/auth/logout`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${session.token}` },
-    });
-  } catch {
-    /* offline: sesi lokal sudah hilang; sesi server akan kedaluwarsa sendiri */
-  }
+  return async () => {
+    if (!session) return;
+    try {
+      await (o.fetchImpl ?? fetch)(`${o.apiUrl ?? API_URL}/v1/auth/logout`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${session.token}` },
+        signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
+      });
+    } catch {
+      /* offline atau terlalu lama: sesi server akan kedaluwarsa sendiri */
+    }
+  };
+}
+
+/** Keluar: sesi lokal SELALU dihapus, walau server tidak terjangkau. */
+export async function logout(o: Opts = {}): Promise<void> {
+  await (
+    await endSession(o)
+  )();
 }
 
 /** Hapus akun + semua data di server. Data di perangkat ini TIDAK dihapus. */
