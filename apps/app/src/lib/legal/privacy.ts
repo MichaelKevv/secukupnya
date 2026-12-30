@@ -19,7 +19,7 @@ const id: PrivacySection[] = [
     list: [
       'Tanpa masuk akun, catatan Anda tidak dikirim ke server kami.',
       'Bila Anda masuk dengan Google, catatan disalin ke server kami agar HP dan web isinya sama.',
-      'Di Android, salinan data aplikasi bisa ikut cadangan Google dan pindah HP. Ini diatur di pengaturan HP Anda.',
+      'Di Android, salinan data aplikasi bisa ikut cadangan Google dan pindah HP. Cadangan Google bisa dimatikan di pengaturan HP.',
       'Tidak ada iklan, pelacak, atau alat analitik dari kami. Data Anda tidak dijual.',
       'Anda bisa mengunduh semua catatan dan menghapus akun kapan saja dari Profil.',
     ],
@@ -36,8 +36,8 @@ const id: PrivacySection[] = [
     title: 'Cadangan Android dan pindah HP',
     text: [
       'Bila pencadangan aktif di HP Anda, Android dapat menyimpan salinan data aplikasi di akun Google Anda. Data yang sama bisa ikut disalin saat Anda pindah ke HP baru. Kami tidak menerima salinan itu.',
-      'Yang bisa ikut: catatan, foto struk, isi Kotak masuk, isi widget, dan pengaturan, termasuk kunci PIN dalam bentuk teracak. Yang kami kecualikan: tanda sesi masuk dan antrean notifikasi yang belum diproses.',
-      'Pencadangan bisa dimatikan di pengaturan HP. Cadangan di akun Google baru bisa dienkripsi dari ujung ke ujung pada Android 9 ke atas dengan kunci layar aktif. Aplikasi tidak mewajibkannya, jadi tanpa itu salinannya tetap bisa dibuat.',
+      'Yang bisa ikut: catatan, foto struk, isi Kotak masuk, isi widget, pengingat tagihan yang terjadwal (nama dan nominalnya), pengaturan termasuk kunci PIN dalam bentuk teracak, dan data teknis aplikasi. Yang kami kecualikan: tanda sesi masuk dan antrean notifikasi yang belum diproses.',
+      'Cadangan Google bisa dimatikan di pengaturan HP. Cadangan di akun Google baru bisa dienkripsi dari ujung ke ujung pada Android 9 ke atas dengan kunci layar aktif. Aplikasi tidak mewajibkannya, jadi tanpa itu salinannya tetap bisa dibuat.',
       'Memasang ulang aplikasi dapat mengembalikan data lama dari cadangan, termasuk yang sudah Anda hapus setelah cadangan itu dibuat.',
     ],
   },
@@ -106,7 +106,7 @@ const en: PrivacySection[] = [
     list: [
       'Without signing in, your records are not sent to our server.',
       'If you sign in with Google, your records are copied to our server so your phone and the web match.',
-      'On Android, a copy of the app data may be included in Google backup and phone transfers. You control this in your phone settings.',
+      'On Android, a copy of the app data may be included in Google backup and phone transfers. You can turn Google backup off in your phone settings.',
       'No ads, trackers, or analytics tools of ours. Your data is not sold.',
       'You can download all your records and delete your account at any time from Profile.',
     ],
@@ -123,8 +123,8 @@ const en: PrivacySection[] = [
     title: 'Android backup and phone transfers',
     text: [
       'If backup is on in your phone, Android may keep a copy of the app data in your Google account. The same data may be copied when you move to a new phone. We do not receive that copy.',
-      'What may be included: records, receipt photos, Inbox items, widget content, and settings, including your PIN lock in hashed form. What we exclude: your sign-in session and the queue of unprocessed notifications.',
-      'You can turn backup off in your phone settings. Backups in your Google account can be end-to-end encrypted only on Android 9 or later with a screen lock set. The app does not require this, so a copy may still be made without it.',
+      'What may be included: records, receipt photos, Inbox items, widget content, scheduled bill reminders (bill names and amounts), settings including your PIN lock in hashed form, and technical app data. What we exclude: your sign-in session and the queue of unprocessed notifications.',
+      'You can turn Google backup off in your phone settings. Backups in your Google account can be end-to-end encrypted only on Android 9 or later with a screen lock set. The app does not require this, so a copy may still be made without it.',
       'Reinstalling the app may bring back old data from a backup, including data you deleted after that backup was made.',
     ],
   },
