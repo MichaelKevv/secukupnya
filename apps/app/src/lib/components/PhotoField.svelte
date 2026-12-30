@@ -69,7 +69,7 @@
       <img src={url} alt="" class="size-11 rounded-lg border border-line object-cover" />
     </button>
     <p class="min-w-0 flex-1 text-xs text-muted" role="status">
-      {message || _('Foto hanya tersimpan di perangkat ini.')}
+      {message || _('Foto tidak dikirim ke server kami.')}
     </p>
     <button
       type="button"

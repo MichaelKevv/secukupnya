@@ -4,7 +4,7 @@ import { lang } from '@tl/core';
  * Kebijakan privasi. Isinya harus sama dengan yang benar-benar dilakukan aplikasi dan server: ubah
  * di sini bila menambah data yang disimpan, izin, atau layanan luar, lalu perbarui PRIVACY_DATE.
  */
-export const PRIVACY_DATE = Date.UTC(2026, 11, 27);
+export const PRIVACY_DATE = Date.UTC(2026, 11, 31);
 
 export interface PrivacySection {
   title: string;
@@ -17,8 +17,9 @@ const id: PrivacySection[] = [
     title: 'Ringkasnya',
     text: [],
     list: [
-      'Tanpa masuk akun, catatan Anda hanya ada di perangkat Anda. Kami tidak menerimanya.',
+      'Tanpa masuk akun, catatan Anda tidak dikirim ke server kami.',
       'Bila Anda masuk dengan Google, catatan disalin ke server kami agar HP dan web isinya sama.',
+      'Di Android, salinan data aplikasi bisa ikut cadangan Google dan pindah HP. Ini diatur di pengaturan HP Anda.',
       'Tidak ada iklan, pelacak, atau alat analitik dari kami. Data Anda tidak dijual.',
       'Anda bisa mengunduh semua catatan dan menghapus akun kapan saja dari Profil.',
     ],
@@ -27,9 +28,17 @@ const id: PrivacySection[] = [
     title: 'Data di perangkat Anda',
     text: [
       'Dompet, transaksi, anggaran, tagihan, tujuan, utang piutang, dan pengaturan disimpan di perangkat. Data ini tidak dienkripsi oleh aplikasi. Kunci PIN dan sidik jari mencegah orang lain membuka aplikasi, tetapi bukan enkripsi. Pemeriksaan sidik jari dilakukan Android; kami tidak menerima data sidik jari.',
-      'Foto struk hanya disimpan di perangkat tempat Anda melampirkannya. Fotonya tidak dikirim ke server dan tidak ikut dalam berkas cadangan.',
+      'Foto struk disimpan di perangkat tempat Anda melampirkannya. Fotonya tidak dikirim ke server kami, tidak ikut sinkronisasi, dan tidak ada di berkas cadangan JSON, tetapi bisa ikut cadangan Android dan pindah HP.',
       'Bila Anda memasang widget, jatah belanja hari ini terlihat di layar utama HP tanpa membuka kunci PIN. Pengingat tagihan menampilkan nama dan nominal tagihan sebagai notifikasi.',
-      'Bila pencadangan Android di HP Anda aktif, Google dapat menyimpan salinan data aplikasi di akun Google Anda. Ini diatur di pengaturan HP, bukan oleh kami.',
+    ],
+  },
+  {
+    title: 'Cadangan Android dan pindah HP',
+    text: [
+      'Bila pencadangan aktif di HP Anda, Android dapat menyimpan salinan data aplikasi di akun Google Anda. Data yang sama bisa ikut disalin saat Anda pindah ke HP baru. Kami tidak menerima salinan itu.',
+      'Yang bisa ikut: catatan, foto struk, isi Kotak masuk, isi widget, dan pengaturan, termasuk kunci PIN dalam bentuk teracak. Yang kami kecualikan: tanda sesi masuk dan antrean notifikasi yang belum diproses.',
+      'Pencadangan bisa dimatikan di pengaturan HP. Cadangan di akun Google baru bisa dienkripsi dari ujung ke ujung pada Android 9 ke atas dengan kunci layar aktif. Aplikasi tidak mewajibkannya, jadi tanpa itu salinannya tetap bisa dibuat.',
+      'Memasang ulang aplikasi dapat mengembalikan data lama dari cadangan, termasuk yang sudah Anda hapus setelah cadangan itu dibuat.',
     ],
   },
   {
@@ -61,8 +70,8 @@ const id: PrivacySection[] = [
     title: 'Pencatatan dari notifikasi (Android)',
     text: [
       'Fitur ini mati sampai Anda memberi akses notifikasi di pengaturan Android, dan bisa dimatikan lagi di tempat yang sama.',
-      'Aplikasi hanya memproses notifikasi dari BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, dan Shopee. Isinya dibaca di HP dan tidak dikirim ke server. Transaksi yang dihasilkan (nominal, waktu, dan nama pihak lawan) diperlakukan seperti catatan biasa, jadi ikut disinkronkan bila Anda masuk akun.',
-      'Notifikasi yang belum jelas disimpan di Kotak masuk di HP ini sampai Anda mencatat atau membuangnya, paling lama 30 hari. Isinya tidak ikut sinkronisasi maupun cadangan.',
+      'Aplikasi hanya memproses notifikasi dari BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, dan Shopee. Isinya dibaca di HP dan tidak dikirim ke server kami. Transaksi yang dihasilkan (nominal, waktu, dan nama pihak lawan) diperlakukan seperti catatan biasa, jadi ikut disinkronkan bila Anda masuk akun.',
+      'Notifikasi yang belum jelas disimpan di Kotak masuk sampai Anda mencatat atau membuangnya. Yang lewat 30 hari dihapus saat aplikasi dibuka. Isinya tidak dikirim ke server kami, tidak ikut sinkronisasi, dan tidak ada di berkas cadangan JSON, tetapi bisa ikut cadangan Android dan pindah HP.',
     ],
   },
   {
@@ -95,8 +104,9 @@ const en: PrivacySection[] = [
     title: 'In short',
     text: [],
     list: [
-      'Without signing in, your records exist only on your device. We never receive them.',
+      'Without signing in, your records are not sent to our server.',
       'If you sign in with Google, your records are copied to our server so your phone and the web match.',
+      'On Android, a copy of the app data may be included in Google backup and phone transfers. You control this in your phone settings.',
       'No ads, trackers, or analytics tools of ours. Your data is not sold.',
       'You can download all your records and delete your account at any time from Profile.',
     ],
@@ -105,9 +115,17 @@ const en: PrivacySection[] = [
     title: 'Data on your device',
     text: [
       'Wallets, transactions, budgets, bills, goals, debts, and settings are stored on your device. The app does not encrypt this data. The PIN and fingerprint lock keep other people from opening the app, but they are not encryption. Android checks the fingerprint; we never receive fingerprint data.',
-      'Receipt photos are stored only on the device where you attached them. They are not sent to the server and are not part of backup files.',
+      'Receipt photos are stored on the device where you attached them. They are not sent to our server, not synced, and not in JSON backup files, but they may be included in Android backup and phone transfers.',
       'If you add the widget, today’s allowance is visible on your home screen without unlocking the PIN. Bill reminders show the bill’s name and amount as a notification.',
-      'If Android backup is on, Google may keep a copy of the app data in your Google account. This is controlled in your phone settings, not by us.',
+    ],
+  },
+  {
+    title: 'Android backup and phone transfers',
+    text: [
+      'If backup is on in your phone, Android may keep a copy of the app data in your Google account. The same data may be copied when you move to a new phone. We do not receive that copy.',
+      'What may be included: records, receipt photos, Inbox items, widget content, and settings, including your PIN lock in hashed form. What we exclude: your sign-in session and the queue of unprocessed notifications.',
+      'You can turn backup off in your phone settings. Backups in your Google account can be end-to-end encrypted only on Android 9 or later with a screen lock set. The app does not require this, so a copy may still be made without it.',
+      'Reinstalling the app may bring back old data from a backup, including data you deleted after that backup was made.',
     ],
   },
   {
@@ -139,8 +157,8 @@ const en: PrivacySection[] = [
     title: 'Recording from notifications (Android)',
     text: [
       'This feature is off until you grant notification access in Android settings, and you can turn it off again in the same place.',
-      'The app only processes notifications from BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, and Shopee. They are read on your phone and not sent to the server. The resulting transactions (amount, time, and the other party’s name) are treated like any other record, so they sync if you are signed in.',
-      'Unclear notifications are kept in the Inbox on this phone until you record or discard them, for at most 30 days. They are not synced or backed up.',
+      'The app only processes notifications from BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, and Shopee. They are read on your phone and not sent to our server. The resulting transactions (amount, time, and the other party’s name) are treated like any other record, so they sync if you are signed in.',
+      'Unclear notifications are kept in the Inbox until you record or discard them. Those older than 30 days are deleted when the app is opened. They are not sent to our server, not synced, and not in JSON backup files, but they may be included in Android backup and phone transfers.',
     ],
   },
   {

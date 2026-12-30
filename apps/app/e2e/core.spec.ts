@@ -269,7 +269,7 @@ test('foto struk: dilampirkan saat mencatat, terlihat lagi saat diubah', async (
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('textbox', { name: /Nominal/ }).pressSequentially('45000');
   await sheet.locator('input[type=file]').setInputFiles('static/icon-192.png');
-  await expect(sheet.getByText('Foto hanya tersimpan di perangkat ini.')).toBeVisible();
+  await expect(sheet.getByText('Foto tidak dikirim ke server kami.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Simpan' }).click();
   // Lembar tertutup = transaksi dan fotonya sudah tertulis; memuat halaman sebelum itu membatalkannya.
   await expect(sheet).toBeHidden();

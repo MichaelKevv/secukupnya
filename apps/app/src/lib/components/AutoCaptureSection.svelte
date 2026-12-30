@@ -44,7 +44,7 @@
     <h2 id="auto-title" class="section-title">{_('Auto-catat dari notifikasi')}</h2>
     <p class="text-sm text-muted">
       {_(
-        'Membaca notifikasi BCA, Mandiri, BRI, GoPay, OVO, DANA, dan ShopeePay untuk mencatat transaksi. Seluruhnya diproses di HP ini; teks notifikasi tidak dikirim ke mana pun. Notifikasi aplikasi lain tidak dibaca. Yang kurang jelas menunggu di Kotak masuk.',
+        'Membaca notifikasi BCA, Mandiri, BRI, GoPay, OVO, DANA, dan ShopeePay untuk mencatat transaksi. Seluruhnya diproses di HP ini; teks notifikasi tidak dikirim ke server kami. Notifikasi aplikasi lain tidak dibaca. Yang kurang jelas menunggu di Kotak masuk.',
       )}
     </p>
     {#if capture?.state === 'stalled'}

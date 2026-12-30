@@ -26,15 +26,15 @@ export interface OutboxEntry {
   rev: number;
 }
 
-/** Foto struk; hanya di perangkat ini (lihat photos.ts). */
+/** Foto struk; tidak ikut sync maupun cadangan JSON (lihat photos.ts). */
 export interface Photo {
   txId: string;
   blob: Blob;
 }
 
 /**
- * Notifikasi yang menunggu jawaban pengguna (Kotak masuk). Hanya di perangkat ini: tidak ikut sync
- * maupun cadangan, dan tidak memengaruhi saldo sampai dicatat (lihat inbox.ts).
+ * Notifikasi yang menunggu jawaban pengguna (Kotak masuk). Tidak ikut sync maupun cadangan JSON, tetapi
+ * bisa ikut cadangan Android. Tidak memengaruhi saldo sampai dicatat (lihat inbox.ts).
  */
 export interface InboxItem {
   id: string;

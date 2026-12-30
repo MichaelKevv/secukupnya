@@ -36,7 +36,7 @@ import java.io.InputStream;
 
 /**
  * Foto struk dari kamera atau galeri, lalu teksnya dibaca di HP dengan ML Kit. Fotonya tidak dikirim ke
- * mana pun. Kamera dibuka lewat aplikasi kamera HP, jadi tidak perlu izin kamera.
+ * server kami. Kamera dibuka lewat aplikasi kamera HP, jadi tidak perlu izin kamera.
  */
 @CapacitorPlugin(name = "Receipt")
 public class ReceiptPlugin extends Plugin {

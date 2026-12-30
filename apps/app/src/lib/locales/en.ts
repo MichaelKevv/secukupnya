@@ -222,8 +222,8 @@ const en: Record<string, string> = {
   'Mata uang dompet tidak bisa diubah': "A wallet's currency cannot be changed",
   'Matikan kunci PIN': 'Turn off PIN lock',
   Mei: 'May',
-  'Membaca notifikasi BCA, Mandiri, BRI, GoPay, OVO, DANA, dan ShopeePay untuk mencatat transaksi. Seluruhnya diproses di HP ini; teks notifikasi tidak dikirim ke mana pun. Notifikasi aplikasi lain tidak dibaca. Yang kurang jelas menunggu di Kotak masuk.':
-    'Reads BCA, Mandiri, BRI, GoPay, OVO, DANA and ShopeePay notifications to record transactions. Everything is processed on this phone; notification text is never sent anywhere. Other apps’ notifications are not read. Unclear ones wait in the Inbox.',
+  'Membaca notifikasi BCA, Mandiri, BRI, GoPay, OVO, DANA, dan ShopeePay untuk mencatat transaksi. Seluruhnya diproses di HP ini; teks notifikasi tidak dikirim ke server kami. Notifikasi aplikasi lain tidak dibaca. Yang kurang jelas menunggu di Kotak masuk.':
+    'Reads BCA, Mandiri, BRI, GoPay, OVO, DANA and ShopeePay notifications to record transactions. Everything is processed on this phone; notification text is not sent to our server. Other apps’ notifications are not read. Unclear ones wait in the Inbox.',
   'Menyinkronkan…': 'Syncing…',
   'Mulai bulan': 'Starting month',
   'Mulai tanggal': 'Starting date',
@@ -675,7 +675,7 @@ const en: Record<string, string> = {
   'Total tidak terbaca. Isi nominalnya sendiri.':
     'The total could not be read. Enter the amount yourself.',
   'Lihat foto struk': 'View receipt photo',
-  'Foto hanya tersimpan di perangkat ini.': 'The photo is stored only on this device.',
+  'Foto tidak dikirim ke server kami.': 'The photo is not sent to our server.',
   'Hapus foto': 'Remove photo',
   'Membaca struk…': 'Reading receipt…',
   'Izinkan notifikasi untuk Secukupnya di pengaturan HP, lalu coba lagi.':

@@ -1,8 +1,9 @@
 import { db } from './db';
 
 /**
- * Foto struk. Hanya di perangkat ini: tidak ikut sync (server gratis tidak sanggup) maupun cadangan
- * JSON (berkasnya akan membengkak melewati batas pulih). UI wajib menyebutkannya.
+ * Foto struk. Tidak dikirim ke server kami: tidak ikut sync (server gratis tidak sanggup) maupun
+ * cadangan JSON (berkasnya akan membengkak melewati batas pulih). Tetap bisa ikut cadangan Android dan
+ * pindah HP, jadi UI jangan menyebut "hanya di perangkat ini".
  */
 const MAX_SIDE = 1280;
 const QUALITY = 0.72;
