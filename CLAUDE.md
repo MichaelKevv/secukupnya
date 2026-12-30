@@ -4,7 +4,7 @@ Dokumen lain: [PRD.md](PRD.md) (apa yang dibuat dan syarat selesai), [AGENTS.md]
 
 **Secukupnya** adalah aplikasi pencatat keuangan pribadi untuk **Android + Web** dari satu basis kode UI. Target pasar: pengguna Indonesia, termasuk HP Android kelas bawah dan koneksi lambat. Referensi kategori: aplikasi "Catat Pengeluaran" (`id.catatpengeluaran`) dan sejenisnya (Money Manager, Money Lover, Dompetku, Finku, Buku Kas).
 
-> **Status repo: scaffolding selesai (belum rilis).** Struktur, perintah, dan tes di bawah sudah nyata dan diverifikasi. Lihat "Status implementasi" untuk yang sudah/belum dibuat. Nama produk ada di `packages/shared/src/brand.ts` (manifest PWA membacanya langsung) dan ditulis ulang di `apps/app/capacitor.config.ts` serta `strings.xml` Android; `brand.test.ts` menjaga ketiganya sama. Pengenal teknis sengaja tetap memakai nama lama `keuangan` (applicationId, skema deep link, basis data Dexie, penanda cadangan JSON, D1, Worker, subdomain): mengubahnya memutus pembaruan aplikasi atau data pengguna. Pemilik bisnis: TrilinedLabs.
+> **Status repo: sudah rilis** sebagai web (PWA) dan APK di GitHub Releases (v0.6.2); belum ada di Play Store. Struktur, perintah, dan tes di bawah sudah nyata dan diverifikasi. Lihat "Status implementasi" untuk yang sudah/belum dibuat. Nama produk ada di `packages/shared/src/brand.ts` (manifest PWA membacanya langsung) dan ditulis ulang di `apps/app/capacitor.config.ts` serta `strings.xml` Android; `brand.test.ts` menjaga ketiganya sama. Pengenal teknis sengaja tetap memakai nama lama `keuangan` (applicationId, skema deep link, basis data Dexie, penanda cadangan JSON, D1, Worker, subdomain): mengubahnya memutus pembaruan aplikasi atau data pengguna. Pemilik bisnis: TrilinedLabs.
 
 ## Tujuan produk
 
@@ -85,7 +85,7 @@ apps/
     src/lib/      db.ts (Dexie), repo.ts (akses data), sync.ts (klien sync), live.svelte.ts
     android/      proyek Android (Capacitor); plugin Kotlin menyusul
   api/            Hono + Drizzle (Cloudflare Workers + D1)
-    src/          app.ts (rute), sync.ts (inti sync), auth.ts (BELUM ada provider), db/schema.ts
+    src/          app.ts (rute), sync.ts (inti sync), auth.ts (antarmuka; bawaan menolak), auth/ (Google, sesi), db/schema.ts
     migrations/   SQL dihasilkan drizzle-kit (jangan edit migrasi lama)
     test/         d1-shim.ts = D1 palsu berbasis SQLite asli untuk tes
 packages/
@@ -168,7 +168,7 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 
 **Belum (urutan kerja berikutnya):**
 
-1. **Login di Android native: kode selesai, sudah terkompilasi, BELUM diuji di perangkat** (allowlist skema kustom dan migrasi `0002` sudah diterapkan di produksi). Alur: `@capacitor/browser` (Custom Tabs) → Google → server mengalihkan ke `id.trilinedlabs.keuangan://auth?code=…` (intent-filter di manifest) → `@capacitor/app` `appUrlOpen`/`getLaunchUrl` → tukar kode. Skema kustom bisa dibajak aplikasi lain, jadi tahap tukar-kode memakai PKCE sendiri (`app_challenge` di `/auth/google/start`, `verifier` di `POST /auth/token`; wajib untuk return_to non-http; kode hangus bila verifier salah). Token sesi disimpan terenkripsi AES-GCM di Android Keystore lewat plugin lokal `SecureToken` (tidak memakai plugin pihak ketiga karena yang ada baru mendukung Capacitor 8). Kode: `apps/app/src/lib/native.ts`, `auth.ts`, `AccountBar.svelte`. **Sebelum rilis:** uji login di perangkat (termasuk cold start via deep link dan batal di Custom Tab), tambahkan `id.trilinedlabs.keuangan://auth` ke `AUTH_RETURN_ALLOWLIST`, dan terapkan migrasi `0002`.
+1. **Login di Android native: berhasil di HP menurut pemilik (31 Des 2026)**; cold start lewat deep link dan batal di Custom Tab BELUM diuji (allowlist skema kustom dan migrasi `0002` sudah diterapkan di produksi). Alur: `@capacitor/browser` (Custom Tabs) → Google → server mengalihkan ke `id.trilinedlabs.keuangan://auth?code=…` (intent-filter di manifest) → `@capacitor/app` `appUrlOpen`/`getLaunchUrl` → tukar kode. Skema kustom bisa dibajak aplikasi lain, jadi tahap tukar-kode memakai PKCE sendiri (`app_challenge` di `/auth/google/start`, `verifier` di `POST /auth/token`; wajib untuk return_to non-http; kode hangus bila verifier salah). Token sesi disimpan terenkripsi AES-GCM di Android Keystore lewat plugin lokal `SecureToken` (tidak memakai plugin pihak ketiga karena yang ada baru mendukung Capacitor 8). Kode: `apps/app/src/lib/native.ts`, `auth.ts`, `AccountBar.svelte`. **Sisa uji di perangkat:** cold start via deep link dan batal di Custom Tab.
 2. **Gerbang premium**: sync sudah ditegakkan di server; sisanya: Play Billing, auto-catat sebagai fitur premium (keputusan produk), uji Midtrans sungguhan.
 3. Bisa dikerjakan di mesin ini: terjemahan judul laporan cetak/PDF, kurs/konversi bila diputuskan.
 4. Butuh perangkat: uji redesign (app bar, tirai status bar, tombol kembali) di HP kelas bawah, uji auto-catat dengan notifikasi asli, uji widget, pengingat, sidik jari, suara, dan struk di HP sungguhan (baru diuji di emulator Android 16), Play Billing.
@@ -176,13 +176,13 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 
 **Menunggu pemilik (konfigurasi, bukan kode):**
 
-- **Login Google (sync):** OAuth client dan `GOOGLE_CLIENT_ID` sudah ada; tinggal secret `GOOGLE_CLIENT_SECRET` di Worker `keuangan-api` (`wrangler secret put` atau dashboard Cloudflare) dan layar persetujuan dipublikasikan (bukan mode Testing). Sampai secret ada, `/auth/*` menjawab 503.
+- **Login Google (sync):** OAuth client, `GOOGLE_CLIENT_ID`, dan secret `GOOGLE_CLIENT_SECRET` sudah terpasang di produksi (`/auth/google/start` tanpa `return_to` menjawab 400, bukan 503; dicek 31 Des 2026). Sisanya: pastikan layar persetujuan Google sudah dipublikasikan (bukan mode Testing); statusnya belum diuji.
 - **Midtrans:** `wrangler secret put MIDTRANS_SERVER_KEY` dan Notification URL `https://api-keuanganku.project-kevin.my.id/webhooks/midtrans`. Sampai itu, checkout menjawab 503. Kunci sandbox jangan dipasang di Worker produksi (siapa pun bisa "membayar" dengan kartu uji dan mendapat Premium); untuk kunci produksi aktifkan juga `MIDTRANS_ENV = "production"` di `wrangler.toml`.
 - **Email kontak privasi:** isi `BRAND.contactEmail`.
 
 **Deploy (sudah jalan):** web `https://keuanganku.project-kevin.my.id` (Worker `keuangan-web`, aset statis + fallback SPA, `apps/app/wrangler.toml`), API `https://api-keuanganku.project-kevin.my.id` (Worker `keuangan-api`), D1 `keuangan`. Setiap push ke `main-prod` menjalankan job `verify` lalu `deploy` (migrasi D1 remote → deploy API → build web dengan `VITE_API_URL` → deploy web → smoke test). Secret GitHub: `CLOUDFLARE_API_TOKEN` (butuh izin Workers + D1 Edit + zona) dan `CLOUDFLARE_ACCOUNT_ID`.
 
-**Setup login Google (sekali):** Google Cloud Console → OAuth client "Web application" → Authorized redirect URI `<PUBLIC_API_URL>/auth/google/callback`; isi `GOOGLE_CLIENT_ID`, `PUBLIC_API_URL`, `AUTH_RETURN_ALLOWLIST` di `wrangler.toml`, dan `GOOGLE_CLIENT_SECRET` via `wrangler secret put` (lokal: `apps/api/.dev.vars`, lihat `.dev.vars.example`). Terapkan migrasi `0001_auth`. Di `apps/app/.env` isi `VITE_API_URL`. Belum pernah dicoba terhadap Google sungguhan (tes memakai Google palsu).
+**Setup login Google (sekali):** Google Cloud Console → OAuth client "Web application" → Authorized redirect URI `<PUBLIC_API_URL>/auth/google/callback`; isi `GOOGLE_CLIENT_ID`, `PUBLIC_API_URL`, `AUTH_RETURN_ALLOWLIST` di `wrangler.toml`, dan `GOOGLE_CLIENT_SECRET` via `wrangler secret put` (lokal: `apps/api/.dev.vars`, lihat `.dev.vars.example`). Terapkan migrasi `0001_auth`. Di `apps/app/.env` isi `VITE_API_URL`. Login web, login APK, dan sinkron HP-web berhasil dengan Google sungguhan menurut pemilik (31 Des 2026); tes otomatis tetap memakai Google palsu.
 
 **Anggaran performa saat ini:** JS awal terbesar per rute ±99 KB gzip dari batas 100 KB (rute `nodes/15`, Dompet); Tagihan ±74 KB sejak `#lib/recurring` dimuat lazy, Hari ini ±76 KB dan Profil ±75 KB sejak `#lib/repo` dan `#lib/sync` (menyeret Zod ±24 KB) dimuat lazy di sana. Diukur `node apps/app/scripts/bundle-size.mjs` setelah `pnpm build`: entry + layout + node halaman, import statis saja. Rute yang mengimpor repo/skema secara statis (Dompet, Tagihan, dll.) mendekati batas: fitur baru di sana harus lazy. Opsi pelonggaran terbesar: ganti Zod di klien dengan validasi ringan. Jangan impor `BRAND` dari `@tl/shared` (menyeret Zod); pakai `@tl/shared/brand`. Jangan impor `$app/navigation` di layout (menambah ±14 KB ke setiap rute).
 
