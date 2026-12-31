@@ -29,11 +29,25 @@ type Seen = { key: string; at: number; ref?: string }[];
  * Mencatat transaksi dari notifikasi bank/e-wallet. Dompet dicari dari pilihan pengguna sebelumnya
  * untuk sumber itu, lalu lewat NAMA ("BCA Tabungan" cocok untuk BCA). Tidak ada yang ditebak: yang
  * dompet atau arahnya belum jelas menunggu di Kotak masuk.
+ *
+ * Transaksi, isi Kotak masuk, dan penandanya ditulis bersama atau tidak sama sekali: antrean yang belum
+ * sempat dihapus dibaca lagi, dan yang sudah tercatat harus dikenali.
  */
 export async function processNotifications(
   items: readonly RawNotification[],
   now = Date.now(),
 ): Promise<AutoRecordResult> {
+  const result = await db.transaction(
+    'rw',
+    [db.inbox, db.wallets, db.categories, db.transactions, db.meta],
+    async () => record(items), // harus `async`: tanpanya Dexie menutup transaksi di `await` pertama
+  );
+  await dropStale(now);
+  return result;
+}
+
+/** Berjalan di dalam transaksi Dexie: jangan menunggu apa pun selain Dexie (import(), fetch). */
+async function record(items: readonly RawNotification[]): Promise<AutoRecordResult> {
   const result: AutoRecordResult = { recorded: 0, ignored: 0, duplicates: 0, waiting: 0 };
   // Nominal notifikasi selalu Rupiah, jadi dompet mata uang asing tidak pernah cocok.
   const wallets = await db.wallets
@@ -43,8 +57,9 @@ export async function processNotifications(
   const ask = await alwaysAsk();
   const seenRow = await db.meta.get(SEEN_KEY);
   let seen: Seen = Array.isArray(seenRow?.value) ? (seenRow!.value as Seen) : [];
-  const horizon = Math.max(0, ...items.map((i) => i.postedAt)) - DEDUPE_MS * 5;
-  seen = seen.filter((s) => s.at >= horizon);
+  // Dihitung dari yang TERTUA: penanda notifikasi yang masih ada di antrean tidak boleh dibuang.
+  const horizon = Math.min(...items.map((i) => i.postedAt)) - DEDUPE_MS * 5;
+  if (items.length > 0) seen = seen.filter((s) => s.at >= horizon);
   const named = (text: string) => findWallet(wallets, text);
 
   for (const item of [...items].sort((a, b) => a.postedAt - b.postedAt)) {
@@ -53,6 +68,14 @@ export async function processNotifications(
       result.ignored++;
       continue;
     }
+    // Notifikasi yang persis sama dibaca ulang dari antrean. `key` di bawah tidak cukup: isinya bisa
+    // berubah bila dompet ditambah atau diganti nama di antaranya.
+    const raw = `raw|${item.packageName}|${item.postedAt}|${parsed.fingerprint}`;
+    if (seen.some((s) => s.key === raw)) {
+      result.duplicates++;
+      continue;
+    }
+    seen.push({ key: raw, at: item.postedAt });
     const wallet = wallets.find((w) => w.id === chosen[parsed.source]) ?? named(parsed.source);
     // Isi saldo antar dompet sendiri = transfer. Bank dan e-wallet sama-sama memberi tahu, jadi
     // kuncinya memakai pasangan dompet agar tercatat sekali.
@@ -127,6 +150,5 @@ export async function processNotifications(
       seen.push({ key: mark(parsed.summary, side), at: item.postedAt, ref });
   }
   await db.meta.put({ key: SEEN_KEY, value: seen });
-  await dropStale(now);
   return result;
 }

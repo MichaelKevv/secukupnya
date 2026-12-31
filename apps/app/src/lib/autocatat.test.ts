@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { KNOWN_SOURCES } from '@tl/core';
 import { processNotifications as process, type RawNotification } from './autocatat';
 import { addWallet } from './manage';
@@ -218,6 +218,100 @@ describe('Catatan Finansial myBCA', () => {
     const all = await db.transactions.toArray();
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({ kind: 'transfer', walletId: bca.id, toWalletId: dana.id });
+  });
+});
+
+describe('antrean yang sama dibaca ulang', () => {
+  const MIN = 60_000;
+  const kopi = (at = 0) => n({ postedAt: T0 + at });
+  const roti = (at = 0) =>
+    n({ text: 'Pembayaran berhasil Rp12.000 ke Toko Roti', postedAt: T0 + at });
+  const amounts = async () =>
+    (await db.transactions.toArray()).map((t) => t.amount).sort((a, b) => a - b);
+
+  it('gagal di notifikasi kedua: tidak ada yang tertulis, lalu diulang tanpa ganda', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await db.outbox.clear();
+    const dana = n({
+      packageName: 'id.dana',
+      text: 'Pembayaran berhasil Rp10.000 ke Toko A',
+      postedAt: T0 - 1_000,
+    });
+    const items = [dana, kopi(), roti(1_000)];
+    const add = db.transactions.add.bind(db.transactions);
+    let calls = 0;
+    const spy = vi
+      .spyOn(db.transactions, 'add')
+      .mockImplementation(((tx: never) =>
+        ++calls === 2 ? Promise.reject(new Error('penuh')) : add(tx)) as never);
+    await expect(processNotifications(items)).rejects.toThrow('penuh');
+    spy.mockRestore();
+    const left = [await db.transactions.count(), await db.inbox.count(), await db.outbox.count()];
+    expect(await processNotifications(items)).toMatchObject({ recorded: 2, waiting: 1 });
+    expect(await amounts()).toEqual([12_000, 25_000]);
+    expect(await db.inbox.count()).toBe(1);
+    expect(left).toEqual([0, 0, 0]);
+    expect(await db.outbox.count()).toBe(2); // tetap ikut terkirim
+  });
+
+  it('penanda gagal ditulis: transaksinya juga batal', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const spy = vi.spyOn(db.meta, 'put').mockRejectedValue(new Error('penuh'));
+    await expect(processNotifications([kopi()])).rejects.toThrow('penuh');
+    spy.mockRestore();
+    expect(await amounts()).toEqual([]);
+    await processNotifications([kopi()]);
+    expect(await amounts()).toEqual([25_000]);
+  });
+
+  it('antrean gagal dihapus, lalu ada notifikasi baru lebih dari 10 menit kemudian', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await processNotifications([kopi()]);
+    const later = [kopi(), roti(30 * MIN)];
+    expect(await processNotifications(later)).toMatchObject({ recorded: 1, duplicates: 1 });
+    expect(await processNotifications(later)).toMatchObject({ recorded: 0, duplicates: 2 });
+    expect(await amounts()).toEqual([12_000, 25_000]);
+  });
+
+  it('dompetnya baru ada saat dibaca ulang: tetap satu', async () => {
+    await addWallet({ name: 'DANA', kind: 'ewallet', openingBalance: 0 });
+    const topUp = n({
+      packageName: 'id.dana',
+      title: 'DANA',
+      text: 'Berhasil top up saldo Rp25.000 dari BCA.',
+    });
+    expect((await processNotifications([topUp])).recorded).toBe(1);
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 }); // kini terbaca sebagai transfer
+    expect(await processNotifications([topUp])).toMatchObject({ recorded: 0, duplicates: 1 });
+    expect(await amounts()).toEqual([25_000]);
+  });
+
+  it('dua belanja sah bernominal sama tetap dua, juga setelah dibaca ulang', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const items = [kopi(), kopi(3 * MIN), kopi(30 * MIN)];
+    expect((await processNotifications(items)).recorded).toBe(3);
+    expect((await processNotifications(items)).duplicates).toBe(3);
+    expect(await amounts()).toEqual([25_000, 25_000, 25_000]);
+  });
+
+  it('pasangan Catatan Finansial dibaca ulang: tetap satu, tidak kembali ke Kotak masuk', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const items = [
+      n({ text: 'Transaksi QRIS Rp25.000 di Kopi Senja sukses' }),
+      n({
+        packageName: 'com.bca.mybca.omni.android',
+        title: 'Catatan Finansial',
+        text: 'Pengeluaran sebesar IDR 25,000.00 di kategori Makanan.',
+        postedAt: T0 + 5_000,
+      }),
+    ];
+    await processNotifications(items);
+    expect(await processNotifications([...items, roti(30 * MIN)])).toMatchObject({
+      recorded: 1,
+      waiting: 0,
+    });
+    expect(await amounts()).toEqual([12_000, 25_000]);
+    expect(await db.inbox.count()).toBe(0);
   });
 });
 
