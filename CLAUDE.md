@@ -4,7 +4,7 @@ Dokumen lain: [PRD.md](PRD.md) (apa yang dibuat dan syarat selesai), [AGENTS.md]
 
 **Secukupnya** adalah aplikasi pencatat keuangan pribadi untuk **Android + Web** dari satu basis kode UI. Target pasar: pengguna Indonesia, termasuk HP Android kelas bawah dan koneksi lambat. Referensi kategori: aplikasi "Catat Pengeluaran" (`id.catatpengeluaran`) dan sejenisnya (Money Manager, Money Lover, Dompetku, Finku, Buku Kas).
 
-> **Status repo: sudah rilis** sebagai web (PWA) dan APK di GitHub Releases (v0.6.2); belum ada di Play Store. Struktur, perintah, dan tes di bawah sudah nyata dan diverifikasi. Lihat "Status implementasi" untuk yang sudah/belum dibuat. Nama produk ada di `packages/shared/src/brand.ts` (manifest PWA membacanya langsung) dan ditulis ulang di `apps/app/capacitor.config.ts` serta `strings.xml` Android; `brand.test.ts` menjaga ketiganya sama. Pengenal teknis sengaja tetap memakai nama lama `keuangan` (applicationId, skema deep link, basis data Dexie, penanda cadangan JSON, D1, Worker, subdomain): mengubahnya memutus pembaruan aplikasi atau data pengguna. Pemilik bisnis: TrilinedLabs.
+> **Status repo: sudah rilis** sebagai web (PWA) dan APK di GitHub Releases (v0.6.3); belum ada di Play Store. Struktur, perintah, dan tes di bawah sudah nyata dan diverifikasi. Lihat "Status implementasi" untuk yang sudah/belum dibuat. Nama produk ada di `packages/shared/src/brand.ts` (manifest PWA membacanya langsung) dan ditulis ulang di `apps/app/capacitor.config.ts` serta `strings.xml` Android; `brand.test.ts` menjaga ketiganya sama. Pengenal teknis sengaja tetap memakai nama lama `keuangan` (applicationId, skema deep link, basis data Dexie, penanda cadangan JSON, D1, Worker, subdomain): mengubahnya memutus pembaruan aplikasi atau data pengguna. Pemilik bisnis: TrilinedLabs.
 
 ## Tujuan produk
 
@@ -174,6 +174,17 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 3. Bisa dikerjakan di mesin ini: terjemahan judul laporan cetak/PDF, kurs/konversi bila diputuskan.
 4. Butuh perangkat: uji redesign (app bar, tirai status bar, tombol kembali) di HP kelas bawah, uji auto-catat dengan notifikasi asli, uji widget, pengingat, sidik jari, suara, dan struk di HP sungguhan (baru diuji di emulator Android 16), Play Billing.
 5. Butuh akun/layanan luar: backup Google Drive, Sentry/UptimeRobot, dompet keluarga & split bill lintas perangkat (butuh desain berbagi data di server), enkripsi end-to-end.
+
+**Diketahui di v0.6.3 (keputusan pemilik 31 Des 2026: tidak menahan rilis):**
+
+- **ANR satu kali di emulator**, penyebabnya belum terbukti: `executing service NotifListenerService, waited 20693ms`, saat APK rilis pertama dibuka tepat setelah dipasang dengan akses notifikasi langsung dinyalakan. Emulator sedang berbeban berat; tidak terulang di tiga pemasangan berikutnya. Belum diperiksa di HP.
+- **Dikerjakan sesudah rilis:**
+  - Tanya pengguna saat akun berganti: data akun lama yang pulih dari cadangan bisa terkirim ke akun berikutnya (`claimSyncUser`).
+  - Web dengan dua tab: sync di tab lain bisa menulis data lagi setelah dihapus (terbaca dari kode, belum direproduksi). Arah perbaikan: hapus di dalam kunci `sync` yang sama.
+  - Batasi penanda notifikasi (`meta.notifSeen`, memuat nominal dan nama pihak lawan) menjadi 30 hari; sekarang tanpa batas waktu.
+- **Ditunda:** pencabutan sesi di server saat keluar dikirim sekali dan kegagalannya tidak diberitahukan; aplikasi yang mati di antara penghapusan data dan token masih masuk saat dibuka lagi.
+- **Diterima:** cadangan dari versi sebelum v0.6.3 bisa masih memuat antrean notifikasi sampai tertimpa cadangan baru; `*.xml.bak` dan `<cross-platform-transfer>` tidak disebut di aturan cadangan.
+- **Belum diuji:** pindah HP langsung, cadangan Google sungguhan, Android 11 ke bawah. Cadangan dan pemulihan baru diuji dengan `bmgr` transport lokal di emulator.
 
 **Menunggu pemilik (konfigurasi, bukan kode):**
 

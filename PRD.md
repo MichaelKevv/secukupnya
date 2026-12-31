@@ -3,7 +3,7 @@
 Dokumen ini menjawab **apa yang dibuat, untuk siapa, dan kapan dianggap selesai**. Cara membuatnya ada di
 [CLAUDE.md](CLAUDE.md); ringkasan aturan untuk agen AI ada di [AGENTS.md](AGENTS.md).
 
-Status per 27 Des 2026: v0.6.2 dirilis (web dan APK) berisi F1, F2, F4, F5, dan F6. F3 ditunda sampai ada contoh tangkapan layar asli.
+Status per 31 Des 2026: v0.6.3 dirilis (web dan APK) berisi F1, F2, F4, F5, dan F6, ditambah perbaikan cadangan Android, "Keluar dan hapus data", dan auto-catat yang tercatat ganda. F3 ditunda sampai ada contoh tangkapan layar asli. Yang ditunda dari v0.6.3 ada di CLAUDE.md.
 
 ## 1. Masalah
 
