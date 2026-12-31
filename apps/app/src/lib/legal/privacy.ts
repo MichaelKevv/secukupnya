@@ -69,7 +69,7 @@ const id: PrivacySection[] = [
   {
     title: 'Pencatatan dari notifikasi (Android)',
     text: [
-      'Fitur ini mati sampai Anda memberi akses notifikasi di pengaturan Android, dan bisa dimatikan lagi di tempat yang sama.',
+      'Fitur ini mati sampai Anda memberi akses notifikasi di pengaturan Android, dan bisa dimatikan lagi di tempat yang sama. Notifikasi yang sudah diterima sebelum aksesnya dimatikan tetap dicatat saat aplikasi dibuka.',
       'Aplikasi hanya memproses notifikasi dari BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, dan Shopee. Isinya dibaca di HP dan tidak dikirim ke server kami. Transaksi yang dihasilkan (nominal, waktu, dan nama pihak lawan) diperlakukan seperti catatan biasa, jadi ikut disinkronkan bila Anda masuk akun.',
       'Notifikasi yang belum jelas disimpan di Kotak masuk sampai Anda mencatat atau membuangnya. Yang lewat 30 hari dihapus saat aplikasi dibuka. Isinya tidak dikirim ke server kami, tidak ikut sinkronisasi, dan tidak ada di berkas cadangan JSON, tetapi bisa ikut cadangan Android dan pindah HP.',
     ],
@@ -156,7 +156,7 @@ const en: PrivacySection[] = [
   {
     title: 'Recording from notifications (Android)',
     text: [
-      'This feature is off until you grant notification access in Android settings, and you can turn it off again in the same place.',
+      'This feature is off until you grant notification access in Android settings, and you can turn it off again in the same place. Notifications received before you turn it off are still recorded when the app is opened.',
       'The app only processes notifications from BCA, Mandiri, BRI, Gojek/GoPay, OVO, DANA, and Shopee. They are read on your phone and not sent to our server. The resulting transactions (amount, time, and the other party’s name) are treated like any other record, so they sync if you are signed in.',
       'Unclear notifications are kept in the Inbox until you record or discard them. Those older than 30 days are deleted when the app is opened. They are not sent to our server, not synced, and not in JSON backup files, but they may be included in Android backup and phone transfers.',
     ],

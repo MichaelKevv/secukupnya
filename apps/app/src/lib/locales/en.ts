@@ -147,8 +147,12 @@ const en: Record<string, string> = {
   'Hapus semua catatan {0}': 'Delete all records for {0}',
   'Hapus semua data keuangan dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen. PIN, tema, bahasa, dan setelan pengingat di HP ini tetap ada.':
     'Delete all financial data from this phone? Your records stay in your account. Receipt photos and Inbox items are not in your account, so they are lost permanently. The PIN, theme, language, and reminder settings on this phone are kept.',
-  'Notifikasi yang belum dicatat juga dibuang. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.':
-    'Notifications not recorded yet are also discarded. If Android backup is on, old data may come back when the app is reinstalled.',
+  'Notifikasi yang masuk selagi data dihapus tidak dicatat. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.':
+    'Notifications that arrive while the data is being deleted are not recorded. If Android backup is on, old data may come back when the app is reinstalled.',
+  'Akses notifikasi masih menyala: notifikasi berikutnya tetap dicatat di HP ini sampai aksesnya dimatikan di pengaturan.':
+    'Notification access is still on: new notifications will keep being recorded on this phone until you turn it off in settings.',
+  'Bila akses notifikasi masih menyala, notifikasi berikutnya tetap dicatat di HP ini sampai aksesnya dimatikan di pengaturan.':
+    'If notification access is still on, new notifications will keep being recorded on this phone until you turn it off in settings.',
   'Notifikasi belum berhasil dicatat, jadi data TIDAK dihapus. Coba lagi.':
     'Notifications could not be recorded, so the data was NOT deleted. Try again.',
   'Menghapus data…': 'Deleting data…',

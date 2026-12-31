@@ -191,7 +191,10 @@ export async function openNotificationAccessSettings(): Promise<void> {
   if (isNative()) await (await capturePlugin()).plugin.openSettings();
 }
 
-/** Mencatat antrean notifikasi dari native. Dipanggil saat aplikasi dibuka dan kembali ke depan. */
+/**
+ * Mencatat antrean notifikasi dari native. Dipanggil saat aplikasi dibuka dan kembali ke depan. null =
+ * tidak ada yang perlu dicatat. Sisa antrean tetap dicatat walau akses notifikasinya sudah dicabut.
+ */
 export function runAutoCapture(): Promise<import('./autocatat').AutoRecordResult | null> {
   if (paused) return Promise.resolve(null);
   // Satu per satu: dua pemanggilan bersamaan akan membaca antrean yang sama.
@@ -234,15 +237,35 @@ async function capture(): Promise<import('./autocatat').AutoRecordResult | null>
   if (!isNative()) return null;
   const { plugin } = await capturePlugin();
   const { enabled, connected } = await plugin.isEnabled();
-  if (!enabled) return null;
   // Sambungkan lagi diam-diam bila terputus; hasilnya tampil di Profil.
-  if (!connected) void autoCaptureState().catch(() => {});
+  if (enabled && !connected) void autoCaptureState().catch(() => {});
   const { items } = await plugin.pending();
   if (items.length === 0) return null;
   const { processNotifications } = await import('./autocatat');
   const result = await processNotifications(items);
   await plugin.done({ count: items.length });
   return result;
+}
+
+/**
+ * Kalimat setelah data dihapus: selama akses notifikasi menyala, HP ini tetap mencatat. Kosong bila
+ * aksesnya mati atau di web. Bila statusnya tidak terbaca, kalimatnya bersyarat; tidak pernah gagal.
+ */
+export async function captureStillOn(): Promise<string> {
+  if (!isNative()) return '';
+  try {
+    const { enabled } = await (await capturePlugin()).plugin.isEnabled();
+    return enabled
+      ? _(
+          'Akses notifikasi masih menyala: notifikasi berikutnya tetap dicatat di HP ini sampai aksesnya dimatikan di pengaturan.',
+        )
+      : '';
+  } catch (e) {
+    console.error('Akses notifikasi tidak terbaca', (e as Error).name);
+    return _(
+      'Bila akses notifikasi masih menyala, notifikasi berikutnya tetap dicatat di HP ini sampai aksesnya dimatikan di pengaturan.',
+    );
+  }
 }
 
 interface SaveFilePlugin {

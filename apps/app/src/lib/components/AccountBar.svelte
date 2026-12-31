@@ -2,7 +2,7 @@
   import { t as _, tc, dateLocale } from '@tl/core';
   import { account } from '#lib/account.svelte';
   import { deleteAccount, loginEnabled, loginUrl } from '#lib/auth';
-  import { isNative, startNativeLogin } from '#lib/native';
+  import { captureStillOn, isNative, startNativeLogin } from '#lib/native';
   import Subscription from './Subscription.svelte';
 
   // Dimuat juga oleh layout saat aplikasi dibuka; di sini hanya dipakai untuk tombol.
@@ -72,7 +72,8 @@
     const result = await (await syncLib()).signOutAndWipe(() => confirm(wipeQuestion()));
     if (result === 'cancelled') return;
     leaving = false;
-    notice = {
+    const more = result === 'done' ? await captureStillOn() : '';
+    const text = {
       done: _(
         'Anda sudah keluar dan data keuangan di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.',
       ),
@@ -87,6 +88,7 @@
         'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.',
       ),
     }[result];
+    notice = more ? `${text} ${more}` : text;
   }
 
   function wipeQuestion(): string {
@@ -94,7 +96,7 @@
       'Hapus semua data keuangan dari HP ini? Catatan tetap ada di akun Anda. Foto struk dan isi Kotak masuk tidak ada di akun, jadi hilang permanen. PIN, tema, bahasa, dan setelan pengingat di HP ini tetap ada.',
     );
     if (!isNative()) return text;
-    return `${text}\n\n${_('Notifikasi yang belum dicatat juga dibuang. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.')}`;
+    return `${text}\n\n${_('Notifikasi yang masuk selagi data dihapus tidak dicatat. Bila cadangan Android aktif, data lama dapat kembali saat aplikasi dipasang ulang.')}`;
   }
 
   async function removeAccount() {

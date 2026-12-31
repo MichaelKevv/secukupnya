@@ -241,7 +241,7 @@ async function wipe(queue: CaptureQueue): Promise<WipeResult> {
   if ((await db.outbox.count()) > 0) return 'unsent';
   const lib = await import('./sync');
   try {
-    // Isinya sudah dicatat, kecuali bila akses notifikasi mati: itu dibuang (disebut di dialog).
+    // Isinya sudah dicatat flush(); yang terbuang hanya yang masuk sesudahnya (disebut di dialog).
     // Dikosongkan sebelum menghapus agar kegagalannya diketahui selagi catatan masih utuh.
     await queue.clear();
     if (!(await lib.wipeLocalData(true))) return 'unsent';

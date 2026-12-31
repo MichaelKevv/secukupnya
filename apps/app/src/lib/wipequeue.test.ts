@@ -20,8 +20,11 @@ const item = (amount = '10.000') => ({
 });
 const clear = vi.fn(async () => void (queue = []));
 const pending = vi.fn(async () => ({ items: [...queue] }));
+let access = { enabled: true, connected: true, xiaomi: false };
+const reconnect = vi.fn(async () => {});
 const plugin = {
-  isEnabled: async () => ({ enabled: true, connected: true, xiaomi: false }),
+  isEnabled: vi.fn(async () => access),
+  reconnect,
   pending,
   done: async ({ count }: { count: number }) => void queue.splice(0, count),
   clear,
@@ -34,6 +37,9 @@ beforeEach(() => {
   queue = [];
   pushed = [];
   revoked = false;
+  access = { enabled: true, connected: true, xiaomi: false };
+  reconnect.mockClear();
+  plugin.isEnabled.mockReset().mockImplementation(async () => access);
   logout = async () => Response.json({ ok: true });
   clear.mockReset().mockImplementation(async () => void (queue = []));
   pending.mockReset().mockImplementation(async () => ({ items: [...queue] }));
@@ -298,4 +304,65 @@ it('di web plugin Android tidak disentuh', async () => {
   expect(pending).not.toHaveBeenCalled();
   expect(account.session).toBeNull();
   expect(await db.transactions.count()).toBe(0);
+});
+
+it('akses notifikasi dicabut: sisa antrean tetap dicatat, lalu kosong', async () => {
+  const { amounts, runAutoCapture } = await open();
+  access = { enabled: false, connected: false, xiaomi: false };
+  queue = [item()];
+  expect(await runAutoCapture()).toMatchObject({ recorded: 1 });
+  expect(await amounts()).toContain(10_000);
+  expect(queue).toEqual([]);
+  expect(reconnect).not.toHaveBeenCalled();
+});
+
+it('akses dicabut dan pencatatan gagal: antrean utuh, lalu tercatat saat dicoba lagi', async () => {
+  const { db, amounts, runAutoCapture } = await open();
+  access = { enabled: false, connected: false, xiaomi: false };
+  queue = [item()];
+  const broken = vi.spyOn(db.meta, 'get').mockRejectedValue(new Error('basis data'));
+  await expect(runAutoCapture()).rejects.toThrow('basis data');
+  expect(queue).toHaveLength(1);
+  expect(clear).not.toHaveBeenCalled();
+  broken.mockRestore();
+  await runAutoCapture();
+  expect(await amounts()).toContain(10_000);
+  expect(queue).toEqual([]);
+});
+
+it('akses ada tetapi layanan terputus: antrean dicatat, tidak dibuang, dan disambungkan lagi', async () => {
+  const { amounts, runAutoCapture } = await open();
+  access = { enabled: true, connected: false, xiaomi: false };
+  queue = [item()];
+  expect(await runAutoCapture()).toMatchObject({ recorded: 1 });
+  expect(await amounts()).toContain(10_000);
+  expect(clear).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(reconnect).toHaveBeenCalledTimes(1), 3_000);
+  access = { enabled: true, connected: true, xiaomi: false };
+});
+
+it('hapus data dengan akses dicabut: sisa antrean terkirim dulu', async () => {
+  const { db, signOutAndWipe } = await open();
+  access = { enabled: false, connected: false, xiaomi: false };
+  queue = [item()];
+  const result = await signOutAndWipe(yes);
+  expect(pushed).toContain(10_000);
+  expect(result).toBe('done');
+  expect(await db.transactions.count()).toBe(0);
+});
+
+it('kalimat setelah hapus data: hanya bila akses menyala, bersyarat bila tidak terbaca', async () => {
+  await open();
+  const { captureStillOn } = await import('./native');
+  expect(await captureStillOn()).toMatch(/^Akses notifikasi masih menyala: .*tetap dicatat/);
+  access = { enabled: true, connected: false, xiaomi: false };
+  expect(await captureStillOn()).toMatch(/^Akses notifikasi masih menyala/);
+  access = { enabled: false, connected: false, xiaomi: false };
+  expect(await captureStillOn()).toBe('');
+  plugin.isEnabled.mockRejectedValueOnce(new Error('plugin'));
+  expect(await captureStillOn()).toMatch(/^Bila akses notifikasi masih menyala, /);
+  plugin.isEnabled.mockClear();
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => false });
+  expect(await captureStillOn()).toBe('');
+  expect(plugin.isEnabled).not.toHaveBeenCalled();
 });
