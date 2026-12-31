@@ -72,7 +72,6 @@
     const result = await (await syncLib()).signOutAndWipe(() => confirm(wipeQuestion()));
     if (result === 'cancelled') return;
     leaving = false;
-    const more = result === 'done' ? await captureStillOn() : '';
     const text = {
       done: _(
         'Anda sudah keluar dan data keuangan di HP ini dihapus. Masuk lagi untuk mengembalikan catatan Anda, kecuali foto struk dan isi Kotak masuk.',
@@ -88,7 +87,11 @@
         'Anda sudah keluar, tetapi sebagian data mungkin masih ada di HP ini. Hapus data aplikasi (atau data situs, di browser) lewat pengaturan perangkat.',
       ),
     }[result];
-    notice = more ? `${text} ${more}` : text;
+    notice = text;
+    if (result !== 'done') return;
+    // Menyusul: membaca status akses tidak boleh menunda kabar bahwa datanya sudah terhapus.
+    const more = await captureStillOn();
+    if (more && notice === text) notice = `${text} ${more}`;
   }
 
   function wipeQuestion(): string {
